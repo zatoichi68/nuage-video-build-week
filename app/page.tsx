@@ -253,7 +253,7 @@ export default function Home() {
       const response = await fetch("/api/analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
       const payload = await response.json() as AnalysisResponse | { code?: string; message?: string };
       if (!response.ok) {
-        if ("code" in payload && payload.code === "NO_TRANSCRIPT") {
+        if ("code" in payload && (payload.code === "NO_TRANSCRIPT" || payload.code === "VIDEO_UNAVAILABLE")) {
           const fallback = await fetchBrowserFallback(url);
           await finishAnalysis(fallback); return;
         }
