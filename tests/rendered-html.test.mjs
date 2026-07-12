@@ -54,5 +54,7 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(aiRoute, /AI_UNAVAILABLE/);
   assert.match(summaryRoute, /OPENROUTER_API_KEY/);
   assert.match(summaryRoute, /gemma-4-26b-a4b-it:free/);
+  assert.match(summaryRoute, /record\.sentence/);
+  assert.match(page, /RÉSUMÉ IA/);
   assert.match(page, /Promise\.all/);
 });

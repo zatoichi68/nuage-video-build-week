@@ -14,11 +14,28 @@ function sampleTranscript(value: string, maxLength = 100_000) {
 
 function parseSummary(content: string) {
   const cleaned = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const normalize = (value: unknown): string[] => {
+    if (Array.isArray(value)) return value.flatMap((item) => {
+      if (typeof item === "string") return [item];
+      if (item && typeof item === "object") {
+        const record = item as Record<string, unknown>;
+        const text = record.text ?? record.content ?? record.sentence;
+        return typeof text === "string" ? [text] : [];
+      }
+      return [];
+    });
+    if (typeof value === "string") return value.split(/\n+|(?<=[.!?])\s+/);
+    return [];
+  };
   try {
-    const parsed = JSON.parse(cleaned) as { summary?: unknown };
-    if (Array.isArray(parsed.summary)) return parsed.summary.filter((item): item is string => typeof item === "string" && item.trim().length > 25).slice(0, 6);
+    const parsed = JSON.parse(cleaned) as unknown;
+    const source = parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>).summary ?? (parsed as Record<string, unknown>).résumé ?? (parsed as Record<string, unknown>).resume
+      : parsed;
+    const structured = normalize(source).map((item) => item.replace(/^[-*\d.)\s]+/, "").trim()).filter((item) => item.length > 20).slice(0, 6);
+    if (structured.length) return structured;
   } catch { /* Accept a plain-text response below. */ }
-  return cleaned.split(/(?<=[.!?])\s+/).map((item) => item.replace(/^[-*\d.)\s]+/, "").trim()).filter((item) => item.length > 25).slice(0, 6);
+  return normalize(cleaned).map((item) => item.replace(/^[-*\d.)\s]+/, "").trim()).filter((item) => item.length > 20).slice(0, 6);
 }
 
 export async function POST(request: NextRequest) {

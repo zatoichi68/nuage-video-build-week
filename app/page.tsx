@@ -274,6 +274,7 @@ export default function Home() {
   const [quotedAt, setQuotedAt] = useState<number | null>(null);
   const [aiConcepts, setAiConcepts] = useState<Array<{ word: string; relevance: number }> | null>(null);
   const [aiSummary, setAiSummary] = useState<string[] | null>(null);
+  const [summarySource, setSummarySource] = useState<"ai" | "local">("local");
   const [aiModel, setAiModel] = useState("");
 
   const candidates = useMemo(() => data ? buildWords(data.segments, 180) : [], [data]);
@@ -293,7 +294,7 @@ export default function Home() {
 
   async function analyze(event: FormEvent) {
     event.preventDefault();
-    setStatus("loading"); setError(""); setData(null); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel("");
+    setStatus("loading"); setError(""); setData(null); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setSummarySource("local");
     try {
       const response = await fetch("/api/analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
       const payload = await response.json() as AnalysisResponse | { code?: string; message?: string };
@@ -325,14 +326,14 @@ export default function Home() {
       }
       if (summaryResponse.ok) {
         const enhancedSummary = await summaryResponse.json() as { summary: string[] };
-        if (enhancedSummary.summary.length >= 3) setAiSummary(enhancedSummary.summary);
+        if (enhancedSummary.summary.length >= 3) { setAiSummary(enhancedSummary.summary); setSummarySource("ai"); }
       }
     } catch { /* The local analysis remains available. */ }
     setData(result);
     setStatus("success");
   }
 
-  function reset() { setUrl(""); setData(null); setError(""); setStatus("idle"); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); }
+  function reset() { setUrl(""); setData(null); setError(""); setStatus("idle"); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setSummarySource("local"); }
   function wordKey(event: KeyboardEvent<HTMLButtonElement>, word: string) {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setPinned((current) => current === word ? null : word); }
     if (event.key === "Escape") setPinned(null);
@@ -399,7 +400,7 @@ export default function Home() {
           </div>
 
           <div className="summary-section">
-            <div className="eyebrow"><span>03</span> EN BREF</div>
+            <div className="eyebrow"><span>03</span> EN BREF · {summarySource === "ai" ? "RÉSUMÉ IA" : "RÉSUMÉ LOCAL"}</div>
             <div className="summary-grid"><h2>Le résumé,<br /><em>sans détour.</em></h2><div className="summary-copy">{summary.map((sentence, index) => <p key={index}>{sentence}</p>)}</div></div>
           </div>
         </section>
