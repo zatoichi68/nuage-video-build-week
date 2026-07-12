@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+async function render(path = "/") {
+  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
+  workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
+  const { default: worker } = await import(workerUrl.href);
+  return worker.fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }), { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } }, { waitUntil() {}, passThroughOnException() {} });
+}
+
+test("server-renders the Nuage application", async () => {
+  const response = await render();
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<title>Nuage — Comprendre une vidéo en un regard<\/title>/i);
+  assert.match(html, /Une longue vidéo/);
+  assert.match(html, /Créer le nuage/);
+  assert.doesNotMatch(html, /codex-preview|react-loading-skeleton/);
+});
+
+test("ships the analysis route and accessible interaction labels", async () => {
+  const [page, route] = await Promise.all([
+    readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/analyze/route.ts", import.meta.url), "utf8"),
+  ]);
+  assert.match(page, /Intl\.Segmenter/);
+  assert.match(page, /aria-label=\{`\$\{item\.word\}/);
+  assert.match(page, /loadVideoById/);
+  assert.match(route, /INVALID_URL/);
+  assert.match(route, /NO_TRANSCRIPT/);
+  assert.match(route, /VIDEO_UNAVAILABLE/);
+  assert.match(route, /FETCH_FAILED/);
+  assert.match(route, /videoIdFromUrl/);
+});
