@@ -1,14 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const MODELS = [
-  "openrouter/free",
-];
+const MODEL = "google/gemma-4-26b-a4b-it:free";
 
 type Candidate = { word: string; count: number };
 
 function parseJson(content: string) {
   const cleaned = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   return JSON.parse(cleaned) as { concepts?: unknown; selectedWords?: unknown; summary?: unknown };
+}
+
+function sampleTranscript(value: string, maxLength = 120_000) {
+  if (value.length <= maxLength) return value;
+  const windows = 12;
+  const windowLength = Math.floor(maxLength / windows);
+  return Array.from({ length: windows }, (_, index) => {
+    const start = Math.floor(index * (value.length - windowLength) / (windows - 1));
+    return value.slice(start, start + windowLength);
+  }).join("\n[…]\n");
 }
 
 export async function POST(request: NextRequest) {
@@ -19,7 +27,7 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); }
   catch { return NextResponse.json({ code: "INVALID_REQUEST", message: "Requête IA invalide." }, { status: 400 }); }
 
-  const transcript = typeof body.transcript === "string" ? body.transcript.slice(0, 180_000) : "";
+  const transcript = typeof body.transcript === "string" ? sampleTranscript(body.transcript) : "";
   const candidates = Array.isArray(body.candidates)
     ? body.candidates.filter((item): item is Candidate => Boolean(item && typeof item.word === "string" && typeof item.count === "number")).slice(0, 180)
     : [];
@@ -38,7 +46,7 @@ Transcription:
 ${transcript}`;
 
   const attempts: Array<{ model: string; status?: number; reason: string }> = [];
-  for (const model of MODELS) {
+  for (const model of [MODEL]) {
     try {
       const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
