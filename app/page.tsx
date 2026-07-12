@@ -42,7 +42,7 @@ function tokenize(text: string): string[] {
     .filter((word) => word.length > 2 && !/^\d+$/.test(word) && !FR_STOP.has(word) && !EN_STOP.has(word) && !CONVERSATION_STOP.has(word) && !CAPTION_CUES.has(word));
 }
 
-function buildWords(segments: Segment[]): WordDatum[] {
+function buildWords(segments: Segment[], limit = 80): WordDatum[] {
   const map = new Map<string, { count: number; timestamps: Set<number> }>();
   for (const segment of segments) {
     for (const word of tokenize(segment.text)) {
@@ -55,7 +55,7 @@ function buildWords(segments: Segment[]): WordDatum[] {
   return [...map.entries()]
     .map(([word, data]) => ({ word, count: data.count, timestamps: [...data.timestamps].sort((a, b) => a - b) }))
     .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word))
-    .slice(0, 80);
+    .slice(0, limit);
 }
 
 function buildSummary(segments: Segment[], words: WordDatum[]): string[] {
@@ -231,32 +231,62 @@ export default function Home() {
   const [pinned, setPinned] = useState<string | null>(null);
   const [playAt, setPlayAt] = useState<number | null>(null);
   const [quotedAt, setQuotedAt] = useState<number | null>(null);
+  const [aiWords, setAiWords] = useState<string[] | null>(null);
+  const [aiSummary, setAiSummary] = useState<string[] | null>(null);
+  const [aiModel, setAiModel] = useState("");
 
-  const words = useMemo(() => data ? buildWords(data.segments) : [], [data]);
-  const summary = useMemo(() => data ? buildSummary(data.segments, words) : [], [data, words]);
+  const candidates = useMemo(() => data ? buildWords(data.segments, 180) : [], [data]);
+  const words = useMemo(() => {
+    if (!aiWords) return candidates.slice(0, 80);
+    const selected = new Set(aiWords);
+    return candidates.filter((item) => selected.has(item.word)).slice(0, 80);
+  }, [candidates, aiWords]);
+  const summary = useMemo(() => aiSummary ?? (data ? buildSummary(data.segments, words) : []), [aiSummary, data, words]);
   const selectedWord = words.find((item) => item.word === (pinned ?? hovered));
   const maxCount = words[0]?.count ?? 1;
   const minCount = words.at(-1)?.count ?? 1;
 
   async function analyze(event: FormEvent) {
     event.preventDefault();
-    setStatus("loading"); setError(""); setData(null); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null);
+    setStatus("loading"); setError(""); setData(null); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiWords(null); setAiSummary(null); setAiModel("");
     try {
       const response = await fetch("/api/analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
       const payload = await response.json() as AnalysisResponse | { code?: string; message?: string };
       if (!response.ok) {
         if ("code" in payload && payload.code === "NO_TRANSCRIPT") {
-          setData(await fetchBrowserFallback(url)); setStatus("success"); return;
+          const fallback = await fetchBrowserFallback(url);
+          await finishAnalysis(fallback); return;
         }
         throw new Error("message" in payload && payload.message ? payload.message : "Impossible d’analyser cette vidéo.");
       }
-      setData(payload as AnalysisResponse); setStatus("success");
+      await finishAnalysis(payload as AnalysisResponse);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Une erreur temporaire est survenue."); setStatus("idle");
     }
   }
 
-  function reset() { setUrl(""); setData(null); setError(""); setStatus("idle"); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); }
+  async function finishAnalysis(result: AnalysisResponse) {
+    setData(result);
+    const localCandidates = buildWords(result.segments, 180);
+    try {
+      const response = await fetch("/api/ai-analyze", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          transcript: result.segments.map((segment) => segment.text).join(" "),
+          candidates: localCandidates.map(({ word, count }) => ({ word, count })),
+          language: result.language,
+        }),
+      });
+      if (response.ok) {
+        const enhanced = await response.json() as { selectedWords: string[]; summary: string[]; model: string };
+        setAiWords(enhanced.selectedWords); setAiSummary(enhanced.summary); setAiModel(enhanced.model);
+      }
+    } catch { /* The local analysis remains available. */ }
+    setStatus("success");
+  }
+
+  function reset() { setUrl(""); setData(null); setError(""); setStatus("idle"); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiWords(null); setAiSummary(null); setAiModel(""); }
   function wordKey(event: KeyboardEvent<HTMLButtonElement>, word: string) {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setPinned((current) => current === word ? null : word); }
     if (event.key === "Escape") setPinned(null);
@@ -281,7 +311,7 @@ export default function Home() {
           </div>
           {error && <p id="form-error" className="error" role="alert">{error}</p>}
         </form>
-        <div className="promise"><span>●</span> Sous-titres publics · Français & anglais · Résumé local</div>
+        <div className="promise"><span>●</span> Sous-titres publics · Français & anglais · Analyse IA avec repli local</div>
       </section>
 
       {status === "loading" && <section className="loading" aria-live="polite"><div className="loader" /><p>Nous lisons la transcription et organisons les idées fortes…</p></section>}
@@ -289,7 +319,7 @@ export default function Home() {
       {data && (
         <section className="results" aria-live="polite">
           <div className="result-head">
-            <div><div className="eyebrow"><span>02</span> NUAGE DE MOTS</div><h2>{data.title}</h2><p>{data.author || "YouTube"} · {data.language.toUpperCase()} {data.isAutoGenerated ? "· sous-titres automatiques" : "· sous-titres"}</p></div>
+            <div><div className="eyebrow"><span>02</span> NUAGE DE MOTS</div><h2>{data.title}</h2><p>{data.author || "YouTube"} · {data.language.toUpperCase()} {data.isAutoGenerated ? "· sous-titres automatiques" : "· sous-titres"} {aiModel ? "· sélection IA" : "· sélection locale"}</p></div>
             <button className="reset" onClick={reset}>Nouvelle vidéo ↺</button>
           </div>
 
