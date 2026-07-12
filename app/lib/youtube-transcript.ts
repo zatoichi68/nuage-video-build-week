@@ -28,10 +28,38 @@ function createTranscriptConfig(): TranscriptConfig {
       headers: { "content-type": "text/html" },
     }),
     playerFetch: async ({ url, method, body, headers, signal }) => {
-      playerSnapshot ??= fetch(url, { method, body, headers, signal }).then(async (response) => ({
-        body: await response.text(),
-        status: response.status,
-      }));
+      playerSnapshot ??= (async () => {
+        const androidResponse = await fetch(url, { method, body, headers, signal });
+        const androidBody = await androidResponse.text();
+        try {
+          const androidJson = JSON.parse(androidBody);
+          const tracks = androidJson.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+          if (androidResponse.ok && Array.isArray(tracks) && tracks.length > 0) {
+            return { body: androidBody, status: androidResponse.status };
+          }
+
+          const iosRequest = JSON.parse(body ?? "{}");
+          iosRequest.context = iosRequest.context ?? {};
+          iosRequest.context.client = {
+            clientName: "IOS",
+            clientVersion: "20.10.4",
+            deviceMake: "Apple",
+            deviceModel: "iPhone16,2",
+            osName: "iPhone",
+            osVersion: "18.3.1.22D72",
+            hl: "en",
+          };
+          const iosResponse = await fetch(url, {
+            method: "POST",
+            body: JSON.stringify(iosRequest),
+            headers,
+            signal,
+          });
+          return { body: await iosResponse.text(), status: iosResponse.status };
+        } catch {
+          return { body: androidBody, status: androidResponse.status };
+        }
+      })();
       const snapshot = await playerSnapshot;
       return new Response(snapshot.body, {
         status: snapshot.status,
