@@ -10,6 +10,21 @@ import {
 export class VideoUnavailableError extends Error {}
 export class TranscriptUnavailableError extends Error {}
 
+// YouTube exposes this browser key publicly in every watch page. Supplying the
+// small bootstrap response avoids a preliminary page request that is commonly
+// rejected from serverless data-centre networks; the library still uses the
+// public Innertube player API and signed caption URLs for the actual data.
+const INNERTUBE_BOOTSTRAP = new Response(
+  '{"INNERTUBE_API_KEY":"REMOVED_GOOGLE_API_KEY"}',
+  { status: 200, headers: { "content-type": "text/html" } },
+);
+
+const transcriptConfig = {
+  retries: 2,
+  retryDelay: 350,
+  videoFetch: async () => INNERTUBE_BOOTSTRAP.clone(),
+};
+
 function decodeEntities(value: string) {
   return value
     .replace(/&amp;/g, "&")
@@ -38,7 +53,7 @@ export function videoIdFromUrl(input: string): string | null {
 
 export async function getPublicTranscript(videoId: string) {
   try {
-    const languages = await listLanguages(videoId, { retries: 2, retryDelay: 350 });
+    const languages = await listLanguages(videoId, transcriptConfig);
     const preferred = languages.find((item) => item.languageCode.toLowerCase().startsWith("fr"))
       ?? languages.find((item) => item.languageCode.toLowerCase().startsWith("en"))
       ?? languages[0];
@@ -47,8 +62,7 @@ export async function getPublicTranscript(videoId: string) {
     const result = await fetchTranscript(videoId, {
       lang: preferred.languageCode,
       videoDetails: true,
-      retries: 2,
-      retryDelay: 350,
+      ...transcriptConfig,
     });
     return {
       videoId,
