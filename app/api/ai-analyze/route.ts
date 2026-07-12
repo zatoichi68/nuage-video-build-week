@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
   const requestedWordCount = Math.min(30, candidates.length);
   const prompt = `Tu analyses la transcription d'une vidéo en ${String(body.language || "français ou anglais")}.
 Retourne uniquement un objet JSON avec:
-- "concepts": entre ${minimumWordCount} et ${requestedWordCount} objets {"id": number, "relevance": number}. "id" doit être un identifiant de la liste candidate. "relevance" va de 0 à 100 et mesure l'importance du concept pour comprendre la vidéo. Privilégie les sujets, noms, objets, lieux, œuvres et idées spécifiques. Écarte strictement les tics de langage, verbes génériques et termes vagues. Ne retourne aucun libellé, uniquement les identifiants.
+- "concepts": exactement ${requestedWordCount} objets {"id": number, "relevance": number}. "id" doit être un identifiant de la liste candidate. "relevance" va de 0 à 100 et mesure l'importance du concept pour comprendre la vidéo. Privilégie les sujets, noms, objets, lieux, œuvres et idées spécifiques. Écarte strictement les tics de langage, verbes génériques et termes vagues. Ne retourne aucun libellé, uniquement les identifiants.
 Mots candidats au format id|libellé|occurrences:
 ${candidateList}
 

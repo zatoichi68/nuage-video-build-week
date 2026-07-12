@@ -79,6 +79,26 @@ function buildWords(segments: Segment[], limit = 80): WordDatum[] {
     .slice(0, limit);
 }
 
+function normalizedConceptTokens(word: string) {
+  return word.split(/\s+/).map((token) => token.length > 4 && token.endsWith("s") && !token.endsWith("ss") ? token.slice(0, -1) : token);
+}
+
+function dedupeConcepts(concepts: Array<{ word: string; relevance: number }>) {
+  const seen = new Set<string>();
+  const unique = [...concepts]
+    .sort((a, b) => b.relevance - a.relevance)
+    .filter((concept) => {
+      const key = normalizedConceptTokens(concept.word).join(" ");
+      if (seen.has(key)) return false;
+      seen.add(key); return true;
+    });
+  const phraseTokens = unique.filter((concept) => concept.word.includes(" ")).map((concept) => new Set(normalizedConceptTokens(concept.word)));
+  return unique.filter((concept) => {
+    const tokens = normalizedConceptTokens(concept.word);
+    return tokens.length > 1 || !phraseTokens.some((phrase) => phrase.has(tokens[0]));
+  }).slice(0, 30);
+}
+
 function buildSummary(segments: Segment[], words: WordDatum[]): string[] {
   const fullText = segments.map((segment) => segment.text.trim()).filter(Boolean).join(" ");
   const sentenceSegmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
@@ -291,7 +311,6 @@ export default function Home() {
   }
 
   async function finishAnalysis(result: AnalysisResponse) {
-    setData(result);
     const localCandidates = buildWords(result.segments, 180);
     try {
       const response = await fetch("/api/ai-analyze", {
@@ -305,11 +324,12 @@ export default function Home() {
       });
       if (response.ok) {
         const enhanced = await response.json() as { concepts: Array<{ word: string; relevance: number }>; summary: string[]; model: string };
-        setAiConcepts(enhanced.concepts);
+        setAiConcepts(dedupeConcepts(enhanced.concepts));
         if (enhanced.summary.length >= 3) setAiSummary(enhanced.summary);
         setAiModel(enhanced.model);
       }
     } catch { /* The local analysis remains available. */ }
+    setData(result);
     setStatus("success");
   }
 
