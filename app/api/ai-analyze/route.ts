@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const MODELS = [
-  "google/gemma-4-31b-it:free",
-  "google/gemma-4-26b-a4b-it:free",
-  "openai/gpt-oss-120b:free",
-  "openai/gpt-oss-20b:free",
   "openrouter/free",
 ];
 
@@ -23,7 +19,7 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); }
   catch { return NextResponse.json({ code: "INVALID_REQUEST", message: "Requête IA invalide." }, { status: 400 }); }
 
-  const transcript = typeof body.transcript === "string" ? body.transcript.slice(0, 450_000) : "";
+  const transcript = typeof body.transcript === "string" ? body.transcript.slice(0, 180_000) : "";
   const candidates = Array.isArray(body.candidates)
     ? body.candidates.filter((item): item is Candidate => Boolean(item && typeof item.word === "string" && typeof item.count === "number")).slice(0, 180)
     : [];
@@ -35,8 +31,6 @@ export async function POST(request: NextRequest) {
   const prompt = `Tu analyses la transcription d'une vidéo en ${String(body.language || "français ou anglais")}.
 Retourne uniquement un objet JSON avec:
 - "concepts": entre ${minimumWordCount} et ${requestedWordCount} objets {"word": string, "relevance": number}. "word" doit être EXACTEMENT recopié depuis la liste candidate, y compris les expressions de plusieurs mots. "relevance" va de 0 à 100 et mesure l'importance du concept pour comprendre la vidéo. Privilégie les sujets, noms, objets, lieux, œuvres et idées spécifiques. Écarte strictement les tics de langage, verbes génériques et termes vagues. Ne change jamais l'orthographe et n'invente rien.
-- "summary": 4 à 6 phrases autonomes, factuelles, dans la langue principale de la transcription, couvrant les idées essentielles sans répétition.
-
 Mots candidats avec occurrences:
 ${candidateList}
 
@@ -58,7 +52,8 @@ ${transcript}`;
           model,
           messages: [{ role: "user", content: prompt }],
           temperature: 0.15,
-          max_tokens: 1800,
+          max_tokens: 1200,
+          reasoning: { enabled: false },
         }),
       });
       if (!response.ok) {
@@ -83,11 +78,8 @@ ${transcript}`;
         const value = "relevance" in item && typeof item.relevance === "number" ? item.relevance : 50;
         return [{ word, relevance: Math.max(0, Math.min(100, Math.round(value))) }];
       }).sort((a, b) => b.relevance - a.relevance).slice(0, 30);
-      const summary = Array.isArray(parsed.summary)
-        ? parsed.summary.filter((sentence): sentence is string => typeof sentence === "string" && sentence.trim().length > 20).slice(0, 6)
-        : [];
-      if (concepts.length >= minimumWordCount) return NextResponse.json({ concepts, summary, model });
-      attempts.push({ model, reason: `invalid_result:${concepts.length}_concepts:${summary.length}_sentences` });
+      if (concepts.length >= minimumWordCount) return NextResponse.json({ concepts, summary: [], model });
+      attempts.push({ model, reason: `invalid_result:${concepts.length}_concepts` });
     } catch (reason) {
       attempts.push({ model, reason: reason instanceof Error ? reason.message.slice(0, 180) : "unknown_error" });
     }
