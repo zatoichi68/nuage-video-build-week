@@ -45,5 +45,6 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(aiRoute, /gpt-oss-120b:free/);
   assert.match(aiRoute, /"concepts"/);
   assert.match(aiRoute, /relevance/);
+  assert.match(aiRoute, /minimumWordCount/);
   assert.match(aiRoute, /AI_UNAVAILABLE/);
 });

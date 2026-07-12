@@ -264,7 +264,7 @@ export default function Home() {
       .filter((item) => relevance.has(item.word))
       .map((item) => ({ ...item, relevance: relevance.get(item.word) ?? 50, score: Math.log1p(item.count) * (0.3 + 0.7 * (relevance.get(item.word) ?? 50) / 100) }))
       .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-      .slice(0, 40);
+      .slice(0, 30);
   }, [candidates, aiConcepts]);
   const summary = useMemo(() => aiSummary ?? (data ? buildSummary(data.segments, words) : []), [aiSummary, data, words]);
   const selectedWord = words.find((item) => item.word === (pinned ?? hovered));
@@ -355,7 +355,7 @@ export default function Home() {
               {words.map((item, index) => {
                 const visualWeight = item.score ?? item.count;
                 const ratio = maxCount === minCount ? 1 : (Math.log(visualWeight) - Math.log(minCount)) / (Math.log(maxCount) - Math.log(minCount));
-                const size = 16 + ratio * 54;
+                const size = 18 + ratio * 42;
                 return <button key={item.word} className={`cloud-word tone-${index % 5} ${pinned === item.word ? "active" : ""}`} style={{ fontSize: `clamp(1rem, ${size / 16}vw, ${size}px)` }} onMouseEnter={() => !pinned && setHovered(item.word)} onMouseLeave={() => !pinned && setHovered(null)} onFocus={() => !pinned && setHovered(item.word)} onBlur={() => !pinned && setHovered(null)} onClick={() => setPinned((current) => current === item.word ? null : item.word)} onKeyDown={(event) => wordKey(event, item.word)} aria-label={`${item.word}, ${item.count} occurrences`}>{item.word}</button>;
               })}
             </div>
