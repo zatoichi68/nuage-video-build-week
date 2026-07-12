@@ -301,7 +301,7 @@ export default function Home() {
                       ? <blockquote className="timestamp-quote"><small>CITATION · {formatTime(quotedAt)}</small>« {transcriptQuote(data.segments, quotedAt, selectedWord.word)} »</blockquote>
                       : <p className="timestamp-quote-hint">Survolez un horodatage pour lire l’extrait correspondant.</p>}
                   </div>
-                  <div>{selectedWord.timestamps.map((time) => <button key={time} onMouseEnter={() => setQuotedAt(time)} onMouseLeave={() => setQuotedAt(null)} onFocus={() => setQuotedAt(time)} onBlur={() => setQuotedAt(null)} onClick={() => { setQuotedAt(time); setPlayAt(time); setPinned(selectedWord.word); }} aria-label={`${formatTime(time)} — afficher la citation et lire la vidéo`}>{formatTime(time)} <b>▶</b></button>)}</div>
+                  <div className="timestamp-list">{selectedWord.timestamps.map((time) => <button key={time} onMouseEnter={() => setQuotedAt(time)} onMouseLeave={() => setQuotedAt(null)} onFocus={() => setQuotedAt(time)} onBlur={() => setQuotedAt(null)} onClick={() => { setQuotedAt(time); setPlayAt(time); setPinned(selectedWord.word); }} aria-label={`${formatTime(time)} — afficher la citation et lire la vidéo`}>{formatTime(time)} <b>▶</b></button>)}</div>
                 </div>
                 {playAt !== null && <MiniPlayer videoId={data.videoId} start={playAt} />}
               </> : <div className="card-empty"><span>↖</span><p>Survolez un mot pour voir ses occurrences et naviguer dans la vidéo.</p></div>}
