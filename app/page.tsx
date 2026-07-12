@@ -16,6 +16,19 @@ type WordDatum = { word: string; count: number; timestamps: number[] };
 
 const FR_STOP = new Set(`a afin ai ainsi alors au aucun aussi autre aux avec avoir bon car ce ceci cela ces cet cette ceux chaque ci comme comment dans de des du dedans dehors depuis devrait doit donc dos droite debut elle elles en encore est et eu fait faites fois font force haut hors ici il ils je juste la le les leur leurs lui ma maintenant mais mes mine moins mon mot meme ni nommes notre nous nouveaux ou où par parce parole pas personnes peut peu piece plupart pour pourquoi quand que quel quelle quelles quels qui sa sans ses seulement si sien son sont sous soyez sujet sur ta tandis te tellement tels tes ton tous tout trop tres tu un une valeur voie voient vont votre vous vu ça étaient état étions été être`.split(/\s+/));
 const EN_STOP = new Set(`a about above after again against all am an and any are as at be because been before being below between both but by can could did do does doing down during each few for from further had has have having he her here hers herself him himself his how i if in into is it its itself just me more most my myself no nor not now of off on once only or other our ours ourselves out over own same she should so some such than that the their theirs them themselves then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your yours yourself yourselves`.split(/\s+/));
+const CONVERSATION_STOP = new Set(`
+  actually ah alright also anyway basically bro called come coming cool crazy cuz definitely didn doesn don dude
+  everybody everyone everything ever exactly fine get gets getting give given gives go goes going gonna good got
+  great guess guy guys hey honestly kinda kind know knows laughter let lets like literally look looking looks lot
+  lots make makes making man many maybe mean means mhm much new nice okay old one people person probably put
+  putting really right said say saying says see seeing seen somebody someone something stuff sure take takes taking
+  talk talking tell telling thing things think thinking thinks thought time totally two uh um wanna want wants way
+  well whatever wow yeah yep yes
+  alors aussi bon bref carrément certes chose choses comme comment dis dit donc enfin fait faire faut gens genre
+  juste là même merci moi monde ouais oui parler parle parlant pense penser peut plutôt quoi vraiment voilà voyez
+  rire rires musique applaudissements
+`.split(/\s+/));
+const CAPTION_CUES = new Set(`applause applauses cheering cheers laughter laughs music noise silence singing cough coughs coughing clears throat inaudible`.split(/\s+/));
 
 function tokenize(text: string): string[] {
   const normalized = text
@@ -26,7 +39,7 @@ function tokenize(text: string): string[] {
   return [...segmenter.segment(normalized)]
     .filter((part) => part.isWordLike)
     .map((part) => part.segment.replace(/^-+|-+$/g, ""))
-    .filter((word) => word.length > 2 && !/^\d+$/.test(word) && !FR_STOP.has(word) && !EN_STOP.has(word));
+    .filter((word) => word.length > 2 && !/^\d+$/.test(word) && !FR_STOP.has(word) && !EN_STOP.has(word) && !CONVERSATION_STOP.has(word) && !CAPTION_CUES.has(word));
 }
 
 function buildWords(segments: Segment[]): WordDatum[] {

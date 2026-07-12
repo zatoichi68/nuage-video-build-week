@@ -25,6 +25,8 @@ test("ships the analysis route and accessible interaction labels", async () => {
     readFile(new URL("../app/api/analyze/route.ts", import.meta.url), "utf8"),
   ]);
   assert.match(page, /Intl\.Segmenter/);
+  assert.match(page, /CONVERSATION_STOP/);
+  assert.match(page, /CAPTION_CUES/);
   assert.match(page, /aria-label=\{`\$\{item\.word\}/);
   assert.match(page, /loadVideoById/);
   assert.match(page, /transcriptQuote/);
