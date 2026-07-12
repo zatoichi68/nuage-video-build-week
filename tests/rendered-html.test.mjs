@@ -41,5 +41,6 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(route, /videoIdFromUrl/);
   assert.match(aiRoute, /OPENROUTER_API_KEY/);
   assert.match(aiRoute, /gemma-4-31b-it:free/);
+  assert.match(aiRoute, /gpt-oss-120b:free/);
   assert.match(aiRoute, /AI_UNAVAILABLE/);
 });

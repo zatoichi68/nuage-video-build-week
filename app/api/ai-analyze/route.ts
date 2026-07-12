@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 const MODELS = [
   "google/gemma-4-31b-it:free",
   "google/gemma-4-26b-a4b-it:free",
-  "qwen/qwen3-32b:free",
+  "openai/gpt-oss-120b:free",
+  "openai/gpt-oss-20b:free",
   "openrouter/free",
 ];
 
@@ -29,9 +30,10 @@ export async function POST(request: NextRequest) {
   if (!transcript || candidates.length < 10) return NextResponse.json({ code: "INVALID_REQUEST", message: "Transcription insuffisante." }, { status: 400 });
 
   const candidateList = candidates.map(({ word, count }) => `${word}:${count}`).join(", ");
+  const requestedWordCount = Math.min(80, Math.max(10, candidates.length));
   const prompt = `Tu analyses la transcription d'une vidéo en ${String(body.language || "français ou anglais")}.
 Retourne uniquement un objet JSON avec:
-- "selectedWords": 60 à 80 mots EXACTEMENT recopiés depuis la liste candidate, représentatifs des sujets, noms, objets, lieux, œuvres et idées de la vidéo. Écarte les tics de langage et termes génériques. Ne change jamais l'orthographe et n'invente aucun mot.
+- "selectedWords": jusqu'à ${requestedWordCount} mots EXACTEMENT recopiés depuis la liste candidate, représentatifs des sujets, noms, objets, lieux, œuvres et idées de la vidéo. Écarte les tics de langage et termes génériques. Ne change jamais l'orthographe et n'invente aucun mot.
 - "summary": 4 à 6 phrases autonomes, factuelles, dans la langue principale de la transcription, couvrant les idées essentielles sans répétition.
 
 Mots candidats avec occurrences:
@@ -74,7 +76,7 @@ ${transcript}`;
       const summary = Array.isArray(parsed.summary)
         ? parsed.summary.filter((sentence): sentence is string => typeof sentence === "string" && sentence.trim().length > 20).slice(0, 6)
         : [];
-      if (selectedWords.length >= 20 && summary.length >= 3) return NextResponse.json({ selectedWords, summary, model });
+      if (selectedWords.length >= Math.min(10, candidates.length) && summary.length >= 3) return NextResponse.json({ selectedWords, summary, model });
       attempts.push({ model, reason: `invalid_result:${selectedWords.length}_words:${summary.length}_sentences` });
     } catch (reason) {
       attempts.push({ model, reason: reason instanceof Error ? reason.message.slice(0, 180) : "unknown_error" });
