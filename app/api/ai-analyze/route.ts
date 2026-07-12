@@ -40,6 +40,7 @@ ${candidateList}
 Transcription:
 ${transcript}`;
 
+  const attempts: Array<{ model: string; status?: number; reason: string }> = [];
   for (const model of MODELS) {
     try {
       const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -57,10 +58,14 @@ ${transcript}`;
           max_tokens: 1800,
         }),
       });
-      if (!response.ok) continue;
+      if (!response.ok) {
+        const failure = await response.text();
+        attempts.push({ model, status: response.status, reason: failure.slice(0, 180) });
+        continue;
+      }
       const result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
       const content = result.choices?.[0]?.message?.content;
-      if (!content) continue;
+      if (!content) { attempts.push({ model, reason: "empty_content" }); continue; }
       const parsed = parseJson(content);
       const allowed = new Set(candidates.map((item) => item.word));
       const selectedWords = Array.isArray(parsed.selectedWords)
@@ -70,8 +75,11 @@ ${transcript}`;
         ? parsed.summary.filter((sentence): sentence is string => typeof sentence === "string" && sentence.trim().length > 20).slice(0, 6)
         : [];
       if (selectedWords.length >= 20 && summary.length >= 3) return NextResponse.json({ selectedWords, summary, model });
-    } catch { /* Try the next free model. */ }
+      attempts.push({ model, reason: `invalid_result:${selectedWords.length}_words:${summary.length}_sentences` });
+    } catch (reason) {
+      attempts.push({ model, reason: reason instanceof Error ? reason.message.slice(0, 180) : "unknown_error" });
+    }
   }
 
-  return NextResponse.json({ code: "AI_UNAVAILABLE", message: "L’analyse IA est temporairement indisponible." }, { status: 502 });
+  return NextResponse.json({ code: "AI_UNAVAILABLE", message: "L’analyse IA est temporairement indisponible.", attempts }, { status: 502 });
 }
