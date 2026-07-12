@@ -1,0 +1,50 @@
+import { NextRequest, NextResponse } from "next/server";
+
+const MODEL = "google/gemma-4-26b-a4b-it:free";
+
+function sampleTranscript(value: string, maxLength = 100_000) {
+  if (value.length <= maxLength) return value;
+  const windows = 10;
+  const windowLength = Math.floor(maxLength / windows);
+  return Array.from({ length: windows }, (_, index) => {
+    const start = Math.floor(index * (value.length - windowLength) / (windows - 1));
+    return value.slice(start, start + windowLength);
+  }).join("\n[…]\n");
+}
+
+function parseSummary(content: string) {
+  const cleaned = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  try {
+    const parsed = JSON.parse(cleaned) as { summary?: unknown };
+    if (Array.isArray(parsed.summary)) return parsed.summary.filter((item): item is string => typeof item === "string" && item.trim().length > 25).slice(0, 6);
+  } catch { /* Accept a plain-text response below. */ }
+  return cleaned.split(/(?<=[.!?])\s+/).map((item) => item.replace(/^[-*\d.)\s]+/, "").trim()).filter((item) => item.length > 25).slice(0, 6);
+}
+
+export async function POST(request: NextRequest) {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) return NextResponse.json({ code: "AI_NOT_CONFIGURED" }, { status: 503 });
+  let body: { transcript?: unknown; language?: unknown };
+  try { body = await request.json(); }
+  catch { return NextResponse.json({ code: "INVALID_REQUEST" }, { status: 400 }); }
+  if (typeof body.transcript !== "string" || !body.transcript.trim()) return NextResponse.json({ code: "INVALID_REQUEST" }, { status: 400 });
+
+  const prompt = `Résume cette transcription en 4 à 6 phrases autonomes, factuelles et non redondantes, dans sa langue principale (${String(body.language || "français ou anglais")}). Couvre les thèmes essentiels et les conclusions. Retourne uniquement un JSON {"summary":["phrase 1","phrase 2"]}.\n\n${sampleTranscript(body.transcript)}`;
+  try {
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        "content-type": "application/json",
+        "http-referer": "https://nuage-video.estebanriu.chatgpt.site",
+        "x-title": "Nuage vidéo",
+      },
+      body: JSON.stringify({ model: MODEL, messages: [{ role: "user", content: prompt }], temperature: 0.2, max_tokens: 900, reasoning: { enabled: false } }),
+    });
+    if (!response.ok) return NextResponse.json({ code: "AI_UNAVAILABLE" }, { status: 502 });
+    const result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
+    const summary = parseSummary(result.choices?.[0]?.message?.content ?? "");
+    if (summary.length < 3) return NextResponse.json({ code: "INVALID_RESULT" }, { status: 502 });
+    return NextResponse.json({ summary, model: MODEL });
+  } catch { return NextResponse.json({ code: "AI_UNAVAILABLE" }, { status: 502 }); }
+}

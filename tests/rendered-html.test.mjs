@@ -20,10 +20,11 @@ test("server-renders the Nuage application", async () => {
 });
 
 test("ships the analysis route and accessible interaction labels", async () => {
-  const [page, route, aiRoute] = await Promise.all([
+  const [page, route, aiRoute, summaryRoute] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/api/analyze/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/ai-analyze/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/ai-summary/route.ts", import.meta.url), "utf8"),
   ]);
   assert.match(page, /Intl\.Segmenter/);
   assert.match(page, /CONVERSATION_STOP/);
@@ -51,4 +52,7 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(aiRoute, /minimumWordCount/);
   assert.match(aiRoute, /id\|libellé\|occurrences/);
   assert.match(aiRoute, /AI_UNAVAILABLE/);
+  assert.match(summaryRoute, /OPENROUTER_API_KEY/);
+  assert.match(summaryRoute, /gemma-4-26b-a4b-it:free/);
+  assert.match(page, /Promise\.all/);
 });

@@ -312,21 +312,20 @@ export default function Home() {
 
   async function finishAnalysis(result: AnalysisResponse) {
     const localCandidates = buildWords(result.segments, 180);
+    const transcript = result.segments.map((segment) => segment.text).join(" ");
     try {
-      const response = await fetch("/api/ai-analyze", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          transcript: result.segments.map((segment) => segment.text).join(" "),
-          candidates: localCandidates.map(({ word, count }) => ({ word, count })),
-          language: result.language,
-        }),
-      });
-      if (response.ok) {
-        const enhanced = await response.json() as { concepts: Array<{ word: string; relevance: number }>; summary: string[]; model: string };
+      const [conceptResponse, summaryResponse] = await Promise.all([
+        fetch("/api/ai-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, candidates: localCandidates.map(({ word, count }) => ({ word, count })), language: result.language }) }),
+        fetch("/api/ai-summary", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, language: result.language }) }),
+      ]);
+      if (conceptResponse.ok) {
+        const enhanced = await conceptResponse.json() as { concepts: Array<{ word: string; relevance: number }>; model: string };
         setAiConcepts(dedupeConcepts(enhanced.concepts));
-        if (enhanced.summary.length >= 3) setAiSummary(enhanced.summary);
         setAiModel(enhanced.model);
+      }
+      if (summaryResponse.ok) {
+        const enhancedSummary = await summaryResponse.json() as { summary: string[] };
+        if (enhancedSummary.summary.length >= 3) setAiSummary(enhancedSummary.summary);
       }
     } catch { /* The local analysis remains available. */ }
     setData(result);
