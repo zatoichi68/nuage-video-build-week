@@ -76,7 +76,7 @@ ${transcript}`;
       const summary = Array.isArray(parsed.summary)
         ? parsed.summary.filter((sentence): sentence is string => typeof sentence === "string" && sentence.trim().length > 20).slice(0, 6)
         : [];
-      if (selectedWords.length >= Math.min(10, candidates.length) && summary.length >= 3) return NextResponse.json({ selectedWords, summary, model });
+      if (selectedWords.length >= Math.min(10, candidates.length)) return NextResponse.json({ selectedWords, summary, model });
       attempts.push({ model, reason: `invalid_result:${selectedWords.length}_words:${summary.length}_sentences` });
     } catch (reason) {
       attempts.push({ model, reason: reason instanceof Error ? reason.message.slice(0, 180) : "unknown_error" });

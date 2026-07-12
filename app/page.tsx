@@ -280,7 +280,9 @@ export default function Home() {
       });
       if (response.ok) {
         const enhanced = await response.json() as { selectedWords: string[]; summary: string[]; model: string };
-        setAiWords(enhanced.selectedWords); setAiSummary(enhanced.summary); setAiModel(enhanced.model);
+        setAiWords(enhanced.selectedWords);
+        if (enhanced.summary.length >= 3) setAiSummary(enhanced.summary);
+        setAiModel(enhanced.model);
       }
     } catch { /* The local analysis remains available. */ }
     setStatus("success");
