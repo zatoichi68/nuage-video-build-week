@@ -33,13 +33,13 @@ export async function POST(request: NextRequest) {
     : [];
   if (!transcript || candidates.length < 10) return NextResponse.json({ code: "INVALID_REQUEST", message: "Transcription insuffisante." }, { status: 400 });
 
-  const candidateList = candidates.map(({ word, count }) => `${word}:${count}`).join(", ");
+  const candidateList = candidates.map(({ word, count }, id) => `${id}|${word}|${count}`).join("\n");
   const minimumWordCount = Math.min(20, candidates.length);
   const requestedWordCount = Math.min(30, candidates.length);
   const prompt = `Tu analyses la transcription d'une vidéo en ${String(body.language || "français ou anglais")}.
 Retourne uniquement un objet JSON avec:
-- "concepts": entre ${minimumWordCount} et ${requestedWordCount} objets {"word": string, "relevance": number}. "word" doit être EXACTEMENT recopié depuis la liste candidate, y compris les expressions de plusieurs mots. "relevance" va de 0 à 100 et mesure l'importance du concept pour comprendre la vidéo. Privilégie les sujets, noms, objets, lieux, œuvres et idées spécifiques. Écarte strictement les tics de langage, verbes génériques et termes vagues. Ne change jamais l'orthographe et n'invente rien.
-Mots candidats avec occurrences:
+- "concepts": entre ${minimumWordCount} et ${requestedWordCount} objets {"id": number, "relevance": number}. "id" doit être un identifiant de la liste candidate. "relevance" va de 0 à 100 et mesure l'importance du concept pour comprendre la vidéo. Privilégie les sujets, noms, objets, lieux, œuvres et idées spécifiques. Écarte strictement les tics de langage, verbes génériques et termes vagues. Ne retourne aucun libellé, uniquement les identifiants.
+Mots candidats au format id|libellé|occurrences:
 ${candidateList}
 
 Transcription:
@@ -80,7 +80,10 @@ ${transcript}`;
       const seen = new Set<string>();
       const concepts = rawConcepts.flatMap((item) => {
         if (!item || typeof item !== "object") return [];
-        const word = "word" in item && typeof item.word === "string" ? item.word : "";
+        const id = "id" in item && typeof item.id === "number" && Number.isInteger(item.id) ? item.id : -1;
+        const word = id >= 0 && id < candidates.length
+          ? candidates[id].word
+          : "word" in item && typeof item.word === "string" ? item.word : "";
         if (!allowed.has(word) || seen.has(word)) return [];
         seen.add(word);
         const value = "relevance" in item && typeof item.relevance === "number" ? item.relevance : 50;
