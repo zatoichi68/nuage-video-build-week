@@ -14,15 +14,16 @@ export class TranscriptUnavailableError extends Error {}
 // small bootstrap response avoids a preliminary page request that is commonly
 // rejected from serverless data-centre networks; the library still uses the
 // public Innertube player API and signed caption URLs for the actual data.
-const INNERTUBE_BOOTSTRAP = new Response(
-  '{"INNERTUBE_API_KEY":"REMOVED_GOOGLE_API_KEY"}',
-  { status: 200, headers: { "content-type": "text/html" } },
-);
+const INNERTUBE_BOOTSTRAP =
+  '{"INNERTUBE_API_KEY":"REMOVED_GOOGLE_API_KEY"}';
 
 const transcriptConfig = {
   retries: 2,
   retryDelay: 350,
-  videoFetch: async () => INNERTUBE_BOOTSTRAP.clone(),
+  videoFetch: async () => new Response(INNERTUBE_BOOTSTRAP, {
+    status: 200,
+    headers: { "content-type": "text/html" },
+  }),
 };
 
 function decodeEntities(value: string) {
