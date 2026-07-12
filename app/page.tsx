@@ -13,6 +13,32 @@ type AnalysisResponse = {
   segments: Segment[];
 };
 type WordDatum = { word: string; count: number; timestamps: number[]; relevance?: number; score?: number };
+type UiLanguage = "fr" | "en";
+
+const UI = {
+  fr: {
+    tagline: "Voir l’essentiel. Aller au moment juste.", analysis: "ANALYSE VIDÉO", headlineA: "Une longue vidéo.", headlineB: "Quelques mots suffisent.",
+    intro: "Collez un lien YouTube et transformez sa transcription en carte de navigation visuelle — sans compte, sans attente.", urlLabel: "URL de la vidéo YouTube",
+    analyze: "Créer le nuage", analyzing: "Analyse…", promise: "Sous-titres publics · Français & anglais · Analyse IA avec repli local",
+    loading: "Nous lisons la transcription et organisons les idées fortes…", cloud: "NUAGE DE MOTS", autoCaptions: "sous-titres automatiques", captions: "sous-titres",
+    aiSelection: "sélection IA", localSelection: "sélection locale", newVideo: "Nouvelle vidéo ↺", frequentWords: "Mots les plus fréquents",
+    closeCard: "Fermer la fiche", selectedWord: "MOT SÉLECTIONNÉ", occurrence: "occurrence", occurrences: "occurrences", appearsAt: "APPARAÎT À",
+    quote: "CITATION", quoteHint: "Survolez un horodatage pour lire l’extrait correspondant.", timestampAction: "afficher la citation et lire la vidéo",
+    hoverHint: "Survolez un mot pour voir ses occurrences et naviguer dans la vidéo.", brief: "EN BREF", aiSummary: "RÉSUMÉ IA", localSummary: "RÉSUMÉ LOCAL",
+    summaryA: "Le résumé,", summaryB: "sans détour.", privacy: "Les transcriptions restent dans votre navigateur après analyse.", footer: "Fait pour les curieux pressés.", home: "Nuage — accueil",
+  },
+  en: {
+    tagline: "See the essentials. Jump to the right moment.", analysis: "VIDEO ANALYSIS", headlineA: "One long video.", headlineB: "A few words are enough.",
+    intro: "Paste a YouTube link and turn its transcript into a visual navigation map — no account, no waiting.", urlLabel: "YouTube video URL",
+    analyze: "Create word cloud", analyzing: "Analyzing…", promise: "Public captions · French & English · AI analysis with local fallback",
+    loading: "We are reading the transcript and organizing its key ideas…", cloud: "WORD CLOUD", autoCaptions: "automatic captions", captions: "captions",
+    aiSelection: "AI selection", localSelection: "local selection", newVideo: "New video ↺", frequentWords: "Most frequent words",
+    closeCard: "Close details", selectedWord: "SELECTED WORD", occurrence: "occurrence", occurrences: "occurrences", appearsAt: "APPEARS AT",
+    quote: "QUOTE", quoteHint: "Hover over a timestamp to read the corresponding excerpt.", timestampAction: "show quote and play video",
+    hoverHint: "Hover over a word to view occurrences and navigate through the video.", brief: "IN BRIEF", aiSummary: "AI SUMMARY", localSummary: "LOCAL SUMMARY",
+    summaryA: "The summary,", summaryB: "straight to the point.", privacy: "Transcripts remain in your browser after analysis.", footer: "Made for curious people in a hurry.", home: "Nuage — home",
+  },
+} as const;
 
 const FR_STOP = new Set(`a afin ai ainsi alors au aucun aussi autre aux avec avoir bon car ce ceci cela ces cet cette ceux chaque ci comme comment dans de des du dedans dehors depuis devrait doit donc dos droite debut elle elles en encore est et eu fait faites fois font force haut hors ici il ils je juste la le les leur leurs lui ma maintenant mais mes mine moins mon mot meme ni nommes notre nous nouveaux ou où par parce parole pas personnes peut peu piece plupart pour pourquoi quand que quel quelle quelles quels qui sa sans ses seulement si sien son sont sous soyez sujet sur ta tandis te tellement tels tes ton tous tout trop tres tu un une valeur voie voient vont votre vous vu ça étaient état étions été être`.split(/\s+/));
 const EN_STOP = new Set(`a about above after again against all am an and any are as at be because been before being below between both but by can could did do does doing down during each few for from further had has have having he her here hers herself him himself his how i if in into is it its itself just me more most my myself no nor not now of off on once only or other our ours ourselves out over own same she should so some such than that the their theirs them themselves then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your yours yourself yourselves`.split(/\s+/));
@@ -264,6 +290,7 @@ function MiniPlayer({ videoId, start }: { videoId: string; start: number }) {
 }
 
 export default function Home() {
+  const [uiLanguage, setUiLanguage] = useState<UiLanguage>("fr");
   const [url, setUrl] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
   const [error, setError] = useState("");
@@ -276,6 +303,17 @@ export default function Home() {
   const [aiSummary, setAiSummary] = useState<string[] | null>(null);
   const [summarySource, setSummarySource] = useState<"ai" | "local">("local");
   const [aiModel, setAiModel] = useState("");
+  const t = UI[uiLanguage];
+
+  useEffect(() => {
+    const saved = sessionStorage.getItem("nuage-language");
+    const detected: UiLanguage = saved === "fr" || saved === "en" ? saved : navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en";
+    setUiLanguage(detected); document.documentElement.lang = detected;
+  }, []);
+
+  function chooseLanguage(language: UiLanguage) {
+    setUiLanguage(language); sessionStorage.setItem("nuage-language", language); document.documentElement.lang = language;
+  }
 
   const candidates = useMemo(() => data ? buildWords(data.segments, 180) : [], [data]);
   const words = useMemo(() => {
@@ -342,36 +380,36 @@ export default function Home() {
   return (
     <main>
       <header className="topbar">
-        <a className="brand" href="#top" aria-label="Nuage — accueil"><span>NUAGE</span><i /></a>
-        <span className="tagline">Voir l’essentiel. Aller au moment juste.</span>
+        <a className="brand" href="#top" aria-label={t.home}><span>NUAGE</span><i /></a>
+        <div className="header-actions"><span className="tagline">{t.tagline}</span><div className="language-switch" aria-label="Language"><button className={uiLanguage === "fr" ? "active" : ""} onClick={() => chooseLanguage("fr")} aria-pressed={uiLanguage === "fr"}>FR</button><span>/</span><button className={uiLanguage === "en" ? "active" : ""} onClick={() => chooseLanguage("en")} aria-pressed={uiLanguage === "en"}>EN</button></div></div>
       </header>
 
       <section id="top" className="hero">
-        <div className="eyebrow"><span>01</span> ANALYSE VIDÉO</div>
-        <h1>Une longue vidéo.<br /><em>Quelques mots suffisent.</em></h1>
-        <p className="intro">Collez un lien YouTube et transformez sa transcription en carte de navigation visuelle — sans compte, sans attente.</p>
+        <div className="eyebrow"><span>01</span> {t.analysis}</div>
+        <h1>{t.headlineA}<br /><em>{t.headlineB}</em></h1>
+        <p className="intro">{t.intro}</p>
         <form className="search" onSubmit={analyze}>
-          <label htmlFor="youtube-url">URL de la vidéo YouTube</label>
+          <label htmlFor="youtube-url">{t.urlLabel}</label>
           <div className="search-row">
             <input id="youtube-url" type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://youtube.com/watch?v=…" required aria-describedby={error ? "form-error" : undefined} />
-            <button type="submit" disabled={status === "loading"}>{status === "loading" ? "Analyse…" : "Créer le nuage"}<span aria-hidden>↗</span></button>
+            <button type="submit" disabled={status === "loading"}>{status === "loading" ? t.analyzing : t.analyze}<span aria-hidden>↗</span></button>
           </div>
           {error && <p id="form-error" className="error" role="alert">{error}</p>}
         </form>
-        <div className="promise"><span>●</span> Sous-titres publics · Français & anglais · Analyse IA avec repli local</div>
+        <div className="promise"><span>●</span> {t.promise}</div>
       </section>
 
-      {status === "loading" && <section className="loading" aria-live="polite"><div className="loader" /><p>Nous lisons la transcription et organisons les idées fortes…</p></section>}
+      {status === "loading" && <section className="loading" aria-live="polite"><div className="loader" /><p>{t.loading}</p></section>}
 
       {data && (
         <section className="results" aria-live="polite">
           <div className="result-head">
-            <div><div className="eyebrow"><span>02</span> NUAGE DE MOTS</div><h2>{data.title}</h2><p>{data.author || "YouTube"} · {data.language.toUpperCase()} {data.isAutoGenerated ? "· sous-titres automatiques" : "· sous-titres"} {aiModel ? "· sélection IA" : "· sélection locale"}</p></div>
-            <button className="reset" onClick={reset}>Nouvelle vidéo ↺</button>
+            <div><div className="eyebrow"><span>02</span> {t.cloud}</div><h2>{data.title}</h2><p>{data.author || "YouTube"} · {data.language.toUpperCase()} · {data.isAutoGenerated ? t.autoCaptions : t.captions} · {aiModel ? t.aiSelection : t.localSelection}</p></div>
+            <button className="reset" onClick={reset}>{t.newVideo}</button>
           </div>
 
           <div className="cloud-layout">
-            <div className="cloud" aria-label="Mots les plus fréquents">
+            <div className="cloud" aria-label={t.frequentWords}>
               {words.map((item, index) => {
                 const visualWeight = item.score ?? item.count;
                 const ratio = maxCount === minCount ? 1 : (Math.log(visualWeight) - Math.log(minCount)) / (Math.log(maxCount) - Math.log(minCount));
@@ -382,31 +420,31 @@ export default function Home() {
 
             <aside className={`word-card ${selectedWord ? "visible" : ""}`} aria-live="polite">
               {selectedWord ? <>
-                <button className="close-card" onClick={() => { setPinned(null); setHovered(null); }} aria-label="Fermer la fiche">×</button>
-                <span className="card-label">MOT SÉLECTIONNÉ</span><h3>{selectedWord.word}</h3>
-                <p className="count"><strong>{selectedWord.count}</strong> occurrence{selectedWord.count > 1 ? "s" : ""}</p>
+                <button className="close-card" onClick={() => { setPinned(null); setHovered(null); }} aria-label={t.closeCard}>×</button>
+                <span className="card-label">{t.selectedWord}</span><h3>{selectedWord.word}</h3>
+                <p className="count"><strong>{selectedWord.count}</strong> {selectedWord.count > 1 ? t.occurrences : t.occurrence}</p>
                 <div className="timestamps">
-                  <span>APPARAÎT À</span>
+                  <span>{t.appearsAt}</span>
                   <div className="timestamp-quote-slot" aria-live="polite">
                     {quotedAt !== null
-                      ? <blockquote className="timestamp-quote"><small>CITATION · {formatTime(quotedAt)}</small>« {transcriptQuote(data.segments, quotedAt, selectedWord.word)} »</blockquote>
-                      : <p className="timestamp-quote-hint">Survolez un horodatage pour lire l’extrait correspondant.</p>}
+                      ? <blockquote className="timestamp-quote"><small>{t.quote} · {formatTime(quotedAt)}</small>“{transcriptQuote(data.segments, quotedAt, selectedWord.word)}”</blockquote>
+                      : <p className="timestamp-quote-hint">{t.quoteHint}</p>}
                   </div>
-                  <div className="timestamp-list">{selectedWord.timestamps.map((time) => <button key={time} onMouseEnter={() => setQuotedAt(time)} onMouseLeave={() => setQuotedAt(null)} onFocus={() => setQuotedAt(time)} onBlur={() => setQuotedAt(null)} onClick={() => { setQuotedAt(time); setPlayAt(time); setPinned(selectedWord.word); }} aria-label={`${formatTime(time)} — afficher la citation et lire la vidéo`}>{formatTime(time)} <b>▶</b></button>)}</div>
+                  <div className="timestamp-list">{selectedWord.timestamps.map((time) => <button key={time} onMouseEnter={() => setQuotedAt(time)} onMouseLeave={() => setQuotedAt(null)} onFocus={() => setQuotedAt(time)} onBlur={() => setQuotedAt(null)} onClick={() => { setQuotedAt(time); setPlayAt(time); setPinned(selectedWord.word); }} aria-label={`${formatTime(time)} — ${t.timestampAction}`}>{formatTime(time)} <b>▶</b></button>)}</div>
                 </div>
                 {playAt !== null && <MiniPlayer videoId={data.videoId} start={playAt} />}
-              </> : <div className="card-empty"><span>↖</span><p>Survolez un mot pour voir ses occurrences et naviguer dans la vidéo.</p></div>}
+              </> : <div className="card-empty"><span>↖</span><p>{t.hoverHint}</p></div>}
             </aside>
           </div>
 
           <div className="summary-section">
-            <div className="eyebrow"><span>03</span> EN BREF · {summarySource === "ai" ? "RÉSUMÉ IA" : "RÉSUMÉ LOCAL"}</div>
-            <div className="summary-grid"><h2>Le résumé,<br /><em>sans détour.</em></h2><div className="summary-copy">{summary.map((sentence, index) => <p key={index}>{sentence}</p>)}</div></div>
+            <div className="eyebrow"><span>03</span> {t.brief} · {summarySource === "ai" ? t.aiSummary : t.localSummary}</div>
+            <div className="summary-grid"><h2>{t.summaryA}<br /><em>{t.summaryB}</em></h2><div className="summary-copy">{summary.map((sentence, index) => <p key={index}>{sentence}</p>)}</div></div>
           </div>
         </section>
       )}
 
-      <footer><span>NUAGE</span><p>Les transcriptions restent dans votre navigateur après analyse.</p><b>Fait pour les curieux pressés.</b></footer>
+      <footer><span>NUAGE</span><p>{t.privacy}</p><b>{t.footer}</b></footer>
     </main>
   );
 }

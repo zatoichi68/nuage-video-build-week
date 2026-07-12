@@ -56,5 +56,7 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(summaryRoute, /gemma-4-26b-a4b-it:free/);
   assert.match(summaryRoute, /record\.sentence/);
   assert.match(page, /RÉSUMÉ IA/);
+  assert.match(page, /navigator\.language/);
+  assert.match(page, /language-switch/);
   assert.match(page, /Promise\.all/);
 });
