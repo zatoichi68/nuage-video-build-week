@@ -296,7 +296,11 @@ export default function Home() {
                 <p className="count"><strong>{selectedWord.count}</strong> occurrence{selectedWord.count > 1 ? "s" : ""}</p>
                 <div className="timestamps">
                   <span>APPARAÎT À</span>
-                  {quotedAt !== null && <blockquote className="timestamp-quote"><small>CITATION · {formatTime(quotedAt)}</small>« {transcriptQuote(data.segments, quotedAt, selectedWord.word)} »</blockquote>}
+                  <div className="timestamp-quote-slot" aria-live="polite">
+                    {quotedAt !== null
+                      ? <blockquote className="timestamp-quote"><small>CITATION · {formatTime(quotedAt)}</small>« {transcriptQuote(data.segments, quotedAt, selectedWord.word)} »</blockquote>
+                      : <p className="timestamp-quote-hint">Survolez un horodatage pour lire l’extrait correspondant.</p>}
+                  </div>
                   <div>{selectedWord.timestamps.map((time) => <button key={time} onMouseEnter={() => setQuotedAt(time)} onMouseLeave={() => setQuotedAt(null)} onFocus={() => setQuotedAt(time)} onBlur={() => setQuotedAt(null)} onClick={() => { setQuotedAt(time); setPlayAt(time); setPinned(selectedWord.word); }} aria-label={`${formatTime(time)} — afficher la citation et lire la vidéo`}>{formatTime(time)} <b>▶</b></button>)}</div>
                 </div>
                 {playAt !== null && <MiniPlayer videoId={data.videoId} start={playAt} />}

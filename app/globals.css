@@ -53,8 +53,10 @@ h1 em,.summary-grid h2 em { font-family:Georgia,serif; font-weight:400; }
 .timestamps>div { max-height:210px; overflow:auto; display:grid; grid-template-columns:repeat(3,1fr); gap:7px; margin-top:12px; }
 .timestamps button { display:flex; justify-content:space-between; border:1px solid rgba(23,34,29,.5); background:rgba(255,255,255,.25); padding:8px; cursor:pointer; font-family:var(--font-geist-mono); font-size:10px; }
 .timestamps button:hover,.timestamps button:focus-visible { background:var(--ink); color:var(--acid); }
-.timestamp-quote { margin:10px 0 0; padding:11px 12px; border-left:3px solid var(--ink); background:rgba(255,255,255,.42); font-size:12px; line-height:1.45; }
+.timestamp-quote-slot { height:112px; margin-top:10px; overflow:auto; background:rgba(255,255,255,.28); }
+.timestamp-quote { min-height:100%; margin:0; padding:11px 12px; border-left:3px solid var(--ink); background:rgba(255,255,255,.42); font-size:12px; line-height:1.45; }
 .timestamp-quote small { display:block; margin-bottom:5px; font-family:var(--font-geist-mono); font-size:8px; font-weight:800; letter-spacing:.12em; }
+.timestamp-quote-hint { margin:0; padding:14px 12px; color:rgba(23,34,29,.62); font-size:11px; line-height:1.45; }
 .player-frame { margin-top:18px; aspect-ratio:16/9; overflow:hidden; background:#000; }
 .player-frame>div,.player-frame iframe { width:100%; height:100%; }
 .summary-section { background:var(--cream); border-top:1px solid var(--line); padding:78px max(5vw,calc((100vw - 1440px)/2 + 5vw)) 96px; }

@@ -29,6 +29,7 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(page, /loadVideoById/);
   assert.match(page, /transcriptQuote/);
   assert.match(page, /timestamp-quote/);
+  assert.match(page, /timestamp-quote-slot/);
   assert.match(route, /INVALID_URL/);
   assert.match(route, /NO_TRANSCRIPT/);
   assert.match(route, /VIDEO_UNAVAILABLE/);
