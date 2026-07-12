@@ -5,6 +5,7 @@ import {
   YoutubeTranscriptNotAvailableError,
   YoutubeTranscriptNotAvailableLanguageError,
   YoutubeTranscriptVideoUnavailableError,
+  type TranscriptConfig,
 } from "youtube-transcript-plus";
 
 export class VideoUnavailableError extends Error {}
@@ -17,14 +18,28 @@ export class TranscriptUnavailableError extends Error {}
 const INNERTUBE_BOOTSTRAP =
   '{"INNERTUBE_API_KEY":"REMOVED_GOOGLE_API_KEY"}';
 
-const transcriptConfig = {
-  retries: 2,
-  retryDelay: 350,
-  videoFetch: async () => new Response(INNERTUBE_BOOTSTRAP, {
-    status: 200,
-    headers: { "content-type": "text/html" },
-  }),
-};
+function createTranscriptConfig(): TranscriptConfig {
+  let playerSnapshot: Promise<{ body: string; status: number }> | null = null;
+  return {
+    retries: 2,
+    retryDelay: 350,
+    videoFetch: async () => new Response(INNERTUBE_BOOTSTRAP, {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    }),
+    playerFetch: async ({ url, method, body, headers, signal }) => {
+      playerSnapshot ??= fetch(url, { method, body, headers, signal }).then(async (response) => ({
+        body: await response.text(),
+        status: response.status,
+      }));
+      const snapshot = await playerSnapshot;
+      return new Response(snapshot.body, {
+        status: snapshot.status,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  };
+}
 
 function decodeEntities(value: string) {
   return value
@@ -54,6 +69,7 @@ export function videoIdFromUrl(input: string): string | null {
 
 export async function getPublicTranscript(videoId: string) {
   try {
+    const transcriptConfig = createTranscriptConfig();
     const languages = await listLanguages(videoId, transcriptConfig);
     const preferred = languages.find((item) => item.languageCode.toLowerCase().startsWith("fr"))
       ?? languages.find((item) => item.languageCode.toLowerCase().startsWith("en"))
