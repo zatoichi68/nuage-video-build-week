@@ -38,6 +38,31 @@ function createTranscriptConfig(): TranscriptConfig {
         headers: { "content-type": "application/json" },
       });
     },
+    transcriptFetch: async ({ url, userAgent, signal }) => {
+      const source = new URL(url);
+      const hosts = [source.hostname, "www.youtube-nocookie.com", "video.google.com"];
+      for (const hostname of [...new Set(hosts)]) {
+        const candidate = new URL(source);
+        candidate.hostname = hostname;
+        const response = await fetch(candidate, {
+          signal,
+          headers: {
+            "accept": "text/xml,application/xml;q=0.9,*/*;q=0.8",
+            "accept-language": "fr-FR,fr;q=0.9,en;q=0.8",
+            "referer": "https://www.youtube.com/",
+            "user-agent": userAgent ?? "Mozilla/5.0",
+          },
+        });
+        const body = await response.text();
+        if (response.ok && body.includes("<text ")) {
+          return new Response(body, {
+            status: 200,
+            headers: { "content-type": "text/xml; charset=utf-8" },
+          });
+        }
+      }
+      return new Response("", { status: 404 });
+    },
   };
 }
 
