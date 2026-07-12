@@ -145,7 +145,10 @@ declare global {
     onYouTubeIframeAPIReady?: () => void;
   }
 }
-type YouTubePlayer = { loadVideoById(options: { videoId: string; startSeconds: number }): void; destroy(): void };
+type YouTubePlayer = {
+  loadVideoById?: (options: { videoId: string; startSeconds: number }) => void;
+  destroy?: () => void;
+};
 
 function MiniPlayer({ videoId, start }: { videoId: string; start: number }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -153,12 +156,19 @@ function MiniPlayer({ videoId, start }: { videoId: string; start: number }) {
 
   useEffect(() => {
     let cancelled = false;
+    let createdPlayer: YouTubePlayer | null = null;
     const create = () => {
-      if (cancelled || !hostRef.current || !window.YT || playerRef.current) return;
-      playerRef.current = new window.YT.Player(hostRef.current, {
+      if (cancelled || !hostRef.current || !window.YT?.Player || createdPlayer) return;
+      createdPlayer = new window.YT.Player(hostRef.current, {
         videoId,
         playerVars: { start: Math.floor(start), autoplay: 1, rel: 0 },
-        events: { onReady: () => playerRef.current?.loadVideoById({ videoId, startSeconds: start }) },
+        events: {
+          onReady: (event: { target: YouTubePlayer }) => {
+            if (cancelled) return;
+            playerRef.current = event.target;
+            event.target.loadVideoById?.({ videoId, startSeconds: start });
+          },
+        },
       });
     };
     if (window.YT) create();
@@ -171,11 +181,17 @@ function MiniPlayer({ videoId, start }: { videoId: string; start: number }) {
         document.head.appendChild(script);
       }
     }
-    return () => { cancelled = true; playerRef.current?.destroy(); playerRef.current = null; };
+    return () => {
+      cancelled = true;
+      const player = playerRef.current ?? createdPlayer;
+      if (typeof player?.destroy === "function") player.destroy();
+      playerRef.current = null;
+    };
   }, [videoId]);
 
   useEffect(() => {
-    playerRef.current?.loadVideoById({ videoId, startSeconds: start });
+    const player = playerRef.current;
+    if (typeof player?.loadVideoById === "function") player.loadVideoById({ videoId, startSeconds: start });
   }, [videoId, start]);
 
   return <div className="player-frame"><div ref={hostRef} aria-label={`Lecteur YouTube à ${formatTime(start)}`} /></div>;
