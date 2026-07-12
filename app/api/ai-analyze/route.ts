@@ -4,6 +4,7 @@ const MODELS = [
   "google/gemma-4-31b-it:free",
   "google/gemma-4-26b-a4b-it:free",
   "qwen/qwen3-32b:free",
+  "openrouter/free",
 ];
 
 type Candidate = { word: string; count: number };
@@ -54,7 +55,6 @@ ${transcript}`;
           messages: [{ role: "user", content: prompt }],
           temperature: 0.15,
           max_tokens: 1800,
-          response_format: { type: "json_object" },
         }),
       });
       if (!response.ok) continue;
