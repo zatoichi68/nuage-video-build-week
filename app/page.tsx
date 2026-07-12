@@ -80,6 +80,18 @@ function formatTime(seconds: number) {
   return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}` : `${minutes}:${String(secs).padStart(2, "0")}`;
 }
 
+function transcriptQuote(segments: Segment[], time: number, word: string) {
+  const segment = segments.find((item) => Math.floor(item.start) === Math.floor(time))
+    ?? segments.find((item) => time >= item.start && time < item.start + item.duration);
+  if (!segment) return "Citation indisponible.";
+  const text = segment.text.replace(/\s+/g, " ").trim();
+  if (text.length <= 240) return text;
+  const match = text.toLocaleLowerCase().indexOf(word.toLocaleLowerCase());
+  const start = Math.max(0, Math.min(match >= 0 ? match - 95 : 0, text.length - 220));
+  const excerpt = text.slice(start, start + 220).trim();
+  return `${start > 0 ? "…" : ""}${excerpt}${start + 220 < text.length ? "…" : ""}`;
+}
+
 function clientVideoId(input: string) {
   try {
     const parsed = new URL(input);
@@ -205,6 +217,7 @@ export default function Home() {
   const [hovered, setHovered] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const [playAt, setPlayAt] = useState<number | null>(null);
+  const [quotedAt, setQuotedAt] = useState<number | null>(null);
 
   const words = useMemo(() => data ? buildWords(data.segments) : [], [data]);
   const summary = useMemo(() => data ? buildSummary(data.segments, words) : [], [data, words]);
@@ -214,7 +227,7 @@ export default function Home() {
 
   async function analyze(event: FormEvent) {
     event.preventDefault();
-    setStatus("loading"); setError(""); setData(null); setPinned(null); setHovered(null); setPlayAt(null);
+    setStatus("loading"); setError(""); setData(null); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null);
     try {
       const response = await fetch("/api/analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
       const payload = await response.json() as AnalysisResponse | { code?: string; message?: string };
@@ -230,7 +243,7 @@ export default function Home() {
     }
   }
 
-  function reset() { setUrl(""); setData(null); setError(""); setStatus("idle"); setPinned(null); setHovered(null); setPlayAt(null); }
+  function reset() { setUrl(""); setData(null); setError(""); setStatus("idle"); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); }
   function wordKey(event: KeyboardEvent<HTMLButtonElement>, word: string) {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setPinned((current) => current === word ? null : word); }
     if (event.key === "Escape") setPinned(null);
@@ -281,7 +294,11 @@ export default function Home() {
                 <button className="close-card" onClick={() => { setPinned(null); setHovered(null); }} aria-label="Fermer la fiche">×</button>
                 <span className="card-label">MOT SÉLECTIONNÉ</span><h3>{selectedWord.word}</h3>
                 <p className="count"><strong>{selectedWord.count}</strong> occurrence{selectedWord.count > 1 ? "s" : ""}</p>
-                <div className="timestamps"><span>APPARAÎT À</span><div>{selectedWord.timestamps.map((time) => <button key={time} onClick={() => { setPlayAt(time); setPinned(selectedWord.word); }}>{formatTime(time)} <b>▶</b></button>)}</div></div>
+                <div className="timestamps">
+                  <span>APPARAÎT À</span>
+                  {quotedAt !== null && <blockquote className="timestamp-quote"><small>CITATION · {formatTime(quotedAt)}</small>« {transcriptQuote(data.segments, quotedAt, selectedWord.word)} »</blockquote>}
+                  <div>{selectedWord.timestamps.map((time) => <button key={time} onMouseEnter={() => setQuotedAt(time)} onMouseLeave={() => setQuotedAt(null)} onFocus={() => setQuotedAt(time)} onBlur={() => setQuotedAt(null)} onClick={() => { setQuotedAt(time); setPlayAt(time); setPinned(selectedWord.word); }} aria-label={`${formatTime(time)} — afficher la citation et lire la vidéo`}>{formatTime(time)} <b>▶</b></button>)}</div>
+                </div>
                 {playAt !== null && <MiniPlayer videoId={data.videoId} start={playAt} />}
               </> : <div className="card-empty"><span>↖</span><p>Survolez un mot pour voir ses occurrences et naviguer dans la vidéo.</p></div>}
             </aside>
