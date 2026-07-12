@@ -12,7 +12,7 @@ type Candidate = { word: string; count: number };
 
 function parseJson(content: string) {
   const cleaned = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  return JSON.parse(cleaned) as { selectedWords?: unknown; summary?: unknown };
+  return JSON.parse(cleaned) as { concepts?: unknown; selectedWords?: unknown; summary?: unknown };
 }
 
 export async function POST(request: NextRequest) {
@@ -30,10 +30,10 @@ export async function POST(request: NextRequest) {
   if (!transcript || candidates.length < 10) return NextResponse.json({ code: "INVALID_REQUEST", message: "Transcription insuffisante." }, { status: 400 });
 
   const candidateList = candidates.map(({ word, count }) => `${word}:${count}`).join(", ");
-  const requestedWordCount = Math.min(80, Math.max(10, candidates.length));
+  const requestedWordCount = Math.min(40, Math.max(10, candidates.length));
   const prompt = `Tu analyses la transcription d'une vidéo en ${String(body.language || "français ou anglais")}.
 Retourne uniquement un objet JSON avec:
-- "selectedWords": jusqu'à ${requestedWordCount} mots EXACTEMENT recopiés depuis la liste candidate, représentatifs des sujets, noms, objets, lieux, œuvres et idées de la vidéo. Écarte les tics de langage et termes génériques. Ne change jamais l'orthographe et n'invente aucun mot.
+- "concepts": jusqu'à ${requestedWordCount} objets {"word": string, "relevance": number}. "word" doit être EXACTEMENT recopié depuis la liste candidate, y compris les expressions de plusieurs mots. "relevance" va de 0 à 100 et mesure l'importance du concept pour comprendre la vidéo. Privilégie les sujets, noms, objets, lieux, œuvres et idées spécifiques. Écarte strictement les tics de langage, verbes génériques et termes vagues. Ne change jamais l'orthographe et n'invente rien.
 - "summary": 4 à 6 phrases autonomes, factuelles, dans la langue principale de la transcription, couvrant les idées essentielles sans répétition.
 
 Mots candidats avec occurrences:
@@ -70,14 +70,23 @@ ${transcript}`;
       if (!content) { attempts.push({ model, reason: "empty_content" }); continue; }
       const parsed = parseJson(content);
       const allowed = new Set(candidates.map((item) => item.word));
-      const selectedWords = Array.isArray(parsed.selectedWords)
-        ? [...new Set(parsed.selectedWords.filter((word): word is string => typeof word === "string" && allowed.has(word)))].slice(0, 80)
-        : [];
+      const rawConcepts: unknown[] = Array.isArray(parsed.concepts)
+        ? parsed.concepts
+        : Array.isArray(parsed.selectedWords) ? parsed.selectedWords.map((word, index) => ({ word, relevance: 100 - index })) : [];
+      const seen = new Set<string>();
+      const concepts = rawConcepts.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const word = "word" in item && typeof item.word === "string" ? item.word : "";
+        if (!allowed.has(word) || seen.has(word)) return [];
+        seen.add(word);
+        const value = "relevance" in item && typeof item.relevance === "number" ? item.relevance : 50;
+        return [{ word, relevance: Math.max(0, Math.min(100, Math.round(value))) }];
+      }).sort((a, b) => b.relevance - a.relevance).slice(0, 40);
       const summary = Array.isArray(parsed.summary)
         ? parsed.summary.filter((sentence): sentence is string => typeof sentence === "string" && sentence.trim().length > 20).slice(0, 6)
         : [];
-      if (selectedWords.length >= Math.min(10, candidates.length)) return NextResponse.json({ selectedWords, summary, model });
-      attempts.push({ model, reason: `invalid_result:${selectedWords.length}_words:${summary.length}_sentences` });
+      if (concepts.length >= Math.min(10, candidates.length)) return NextResponse.json({ concepts, summary, model });
+      attempts.push({ model, reason: `invalid_result:${concepts.length}_concepts:${summary.length}_sentences` });
     } catch (reason) {
       attempts.push({ model, reason: reason instanceof Error ? reason.message.slice(0, 180) : "unknown_error" });
     }
