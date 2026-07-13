@@ -61,7 +61,12 @@ const CONVERSATION_STOP = new Set(`
 `.split(/\s+/));
 const CAPTION_CUES = new Set(`applause applauses cheering cheers laughter laughs music noise silence singing cough coughs coughing clears throat inaudible snort snorts`.split(/\s+/));
 const TOKEN_ARTIFACTS = new Set(`ais ain aren couldn didn doesn hadn hasn haven isn shouldn wasn weren wouldn`.split(/\s+/));
-const ISOLATED_GENERIC = new Set(`scenario scenarios plan plans especially high close`.split(/\s+/));
+const ISOLATED_GENERIC = new Set(`
+  believe charge close conversation especially help high huge kids little often pace plan plans power public
+  research scenario scenarios train try using ways
+  aide croire élevé élevée énorme enfants façons peu plan plans pouvoir proche public publique recherche scénario
+  scénarios souvent surtout utiliser
+`.split(/\s+/));
 const TECHNICAL_SHORTS = new Set(`ai agi asi ceo gpu llm`.split(/\s+/));
 
 function rawTokens(text: string): string[] {
@@ -92,16 +97,17 @@ function tokenize(text: string): string[] {
 }
 
 function buildWords(segments: Segment[], limit = 80): WordDatum[] {
-  const map = new Map<string, { count: number; timestamps: Set<number> }>();
+  const unigramMap = new Map<string, { count: number; timestamps: Set<number> }>();
+  const phraseMap = new Map<string, { count: number; timestamps: Set<number> }>();
   const stream = segments.flatMap((segment, segmentIndex) => rawTokens(segment.text).map((word) => ({ word, start: segment.start, segmentIndex })));
 
   for (const token of stream) {
     if (isSignificant(token.word) && !ISOLATED_GENERIC.has(token.word)) {
       const word = token.word;
-      const item = map.get(word) ?? { count: 0, timestamps: new Set<number>() };
+      const item = unigramMap.get(word) ?? { count: 0, timestamps: new Set<number>() };
       item.count += 1;
       item.timestamps.add(Math.max(0, Math.floor(token.start)));
-      map.set(word, item);
+      unigramMap.set(word, item);
     }
   }
 
@@ -115,18 +121,33 @@ function buildWords(segments: Segment[], limit = 80): WordDatum[] {
       if (!isSignificant(first.word) || !isSignificant(last.word)) continue;
       const meaningful = phraseTokens.map((token) => token.word).filter(isSignificant);
       if (meaningful.length < 2 || new Set(meaningful).size < 2) continue;
+      if (!meaningful.some((word) => !ISOLATED_GENERIC.has(word))) continue;
       const phrase = phraseTokens.map((token) => token.word).join(" ");
-      const item = map.get(phrase) ?? { count: 0, timestamps: new Set<number>() };
+      const item = phraseMap.get(phrase) ?? { count: 0, timestamps: new Set<number>() };
       item.count += 1;
       item.timestamps.add(Math.max(0, Math.floor(first.start)));
-      map.set(phrase, item);
+      phraseMap.set(phrase, item);
     }
   }
-  return [...map.entries()]
-    .map(([word, data]) => ({ word, count: data.count, timestamps: [...data.timestamps].sort((a, b) => a - b) }))
-    .filter((item) => !item.word.includes(" ") || item.count >= 2)
+
+  const toWords = (map: Map<string, { count: number; timestamps: Set<number> }>) => [...map.entries()]
+    .map(([word, data]) => ({ word, count: data.count, timestamps: [...data.timestamps].sort((a, b) => a - b) }));
+  const unigrams = toWords(unigramMap).sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
+  const phrases = toWords(phraseMap)
+    .filter((item) => item.count >= 2)
+    .sort((a, b) => {
+      const score = (item: WordDatum) => item.count * (1 + item.word.split(" ").filter((word) => !ISOLATED_GENERIC.has(word)).length * 0.18);
+      return score(b) - score(a) || b.count - a.count || a.word.localeCompare(b.word);
+    });
+  const unigramQuota = Math.min(unigrams.length, Math.ceil(limit * 2 / 3));
+  const phraseQuota = Math.min(phrases.length, limit - unigramQuota);
+  const selected = [...unigrams.slice(0, unigramQuota), ...phrases.slice(0, phraseQuota)];
+  const selectedWords = new Set(selected.map((item) => item.word));
+  const remainder = [...unigrams.slice(unigramQuota), ...phrases.slice(phraseQuota)]
+    .filter((item) => !selectedWords.has(item.word))
     .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word))
-    .slice(0, limit);
+    .slice(0, Math.max(0, limit - selected.length));
+  return [...selected, ...remainder].sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
 }
 
 function normalizedConceptTokens(word: string) {
@@ -137,6 +158,7 @@ function dedupeConcepts(concepts: Array<{ word: string; relevance: number }>) {
   const seen = new Set<string>();
   const unique = [...concepts]
     .sort((a, b) => b.relevance - a.relevance)
+    .filter((concept) => concept.word.includes(" ") || !ISOLATED_GENERIC.has(concept.word))
     .filter((concept) => {
       const key = normalizedConceptTokens(concept.word).join(" ");
       if (seen.has(key)) return false;
@@ -147,6 +169,19 @@ function dedupeConcepts(concepts: Array<{ word: string; relevance: number }>) {
     const tokens = normalizedConceptTokens(concept.word);
     return tokens.length > 1 || !phraseTokens.some((phrase) => phrase.has(tokens[0]));
   }).slice(0, 30);
+}
+
+function completeConcepts(concepts: Array<{ word: string; relevance: number }>, candidates: WordDatum[], minimum = 20) {
+  let completed = dedupeConcepts(concepts);
+  if (completed.length >= minimum) return completed;
+  const fallbacks = [...candidates].sort((a, b) => Number(b.word.includes(" ")) - Number(a.word.includes(" ")) || b.count - a.count);
+  for (const candidate of fallbacks) {
+    if (!candidate.word.includes(" ") && ISOLATED_GENERIC.has(candidate.word)) continue;
+    const next = dedupeConcepts([...completed, { word: candidate.word, relevance: 35 }]);
+    if (next.length > completed.length) completed = next;
+    if (completed.length >= minimum) break;
+  }
+  return completed;
 }
 
 function buildSummary(segments: Segment[], words: WordDatum[]): string[] {
@@ -407,7 +442,7 @@ export default function Home() {
       ]);
       if (conceptResponse.ok) {
         const enhanced = await conceptResponse.json() as { concepts: Array<{ word: string; relevance: number }>; model: string };
-        setAiConcepts(dedupeConcepts(enhanced.concepts));
+        setAiConcepts(completeConcepts(enhanced.concepts, localCandidates));
         setAiModel(enhanced.model);
       }
       if (summaryResponse.ok) {

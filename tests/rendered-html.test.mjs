@@ -34,6 +34,9 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(page, /TOKEN_ARTIFACTS/);
   assert.match(page, /ISOLATED_GENERIC/);
   assert.match(page, /TECHNICAL_SHORTS/);
+  assert.match(page, /unigramQuota/);
+  assert.match(page, /phraseQuota/);
+  assert.match(page, /completeConcepts/);
   assert.match(page, /for \(const length of \[2, 3, 4\]\)/);
   assert.match(page, /segmentIndex > 1/);
   assert.match(page, /dedupeConcepts/);
