@@ -31,6 +31,11 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(page, /Intl\.Segmenter/);
   assert.match(page, /CONVERSATION_STOP/);
   assert.match(page, /CAPTION_CUES/);
+  assert.match(page, /TOKEN_ARTIFACTS/);
+  assert.match(page, /ISOLATED_GENERIC/);
+  assert.match(page, /TECHNICAL_SHORTS/);
+  assert.match(page, /for \(const length of \[2, 3, 4\]\)/);
+  assert.match(page, /segmentIndex > 1/);
   assert.match(page, /dedupeConcepts/);
   assert.match(page, /payload\.code === "VIDEO_UNAVAILABLE"/);
   assert.match(page, /aria-label=\{`\$\{item\.word\}/);

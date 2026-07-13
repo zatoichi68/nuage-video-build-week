@@ -46,7 +46,7 @@ const UI = {
 } as const;
 
 const FR_STOP = new Set(`a afin ai ainsi alors au aucun aussi autre aux avec avoir bon car ce ceci cela ces cet cette ceux chaque ci comme comment dans de des du dedans dehors depuis devrait doit donc dos droite debut elle elles en encore est et eu fait faites fois font force haut hors ici il ils je juste la le les leur leurs lui ma maintenant mais mes mine moins mon mot meme ni nommes notre nous nouveaux ou où par parce parole pas personnes peut peu piece plupart pour pourquoi quand que quel quelle quelles quels qui sa sans ses seulement si sien son sont sous soyez sujet sur ta tandis te tellement tels tes ton tous tout trop tres tu un une valeur voie voient vont votre vous vu ça étaient état étions été être`.split(/\s+/));
-const EN_STOP = new Set(`a about above after again against all am an and any are as at be because been before being below between both but by can could did do does doing down during each few for from further had has have having he her here hers herself him himself his how i if in into is it its itself just me more most my myself no nor not now of off on once only or other our ours ourselves out over own same she should so some such than that the their theirs them themselves then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your yours yourself yourselves`.split(/\s+/));
+const EN_STOP = new Set(`a about above after again against all am an and any are as at be because been before being below between both but by can cannot could did do does doing down during each few for from further had has have having he her here hers herself him himself his how i if in into is it its itself just me more most my myself no nor not now of off on once only or other our ours ourselves out over own same she should so some such than that the their theirs them themselves then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your yours yourself yourselves`.split(/\s+/));
 const CONVERSATION_STOP = new Set(`
   actually ah alright also anyway basically bro called come coming cool crazy cuz definitely didn doesn don dude
   everybody everyone everything ever exactly fine get gets getting give given gives go goes going gonna good got
@@ -60,21 +60,31 @@ const CONVERSATION_STOP = new Set(`
   rire rires musique applaudissements
 `.split(/\s+/));
 const CAPTION_CUES = new Set(`applause applauses cheering cheers laughter laughs music noise silence singing cough coughs coughing clears throat inaudible snort snorts`.split(/\s+/));
+const TOKEN_ARTIFACTS = new Set(`ais ain aren couldn didn doesn hadn hasn haven isn shouldn wasn weren wouldn`.split(/\s+/));
+const ISOLATED_GENERIC = new Set(`scenario scenarios plan plans especially high close`.split(/\s+/));
+const TECHNICAL_SHORTS = new Set(`ai agi asi ceo gpu llm`.split(/\s+/));
 
 function rawTokens(text: string): string[] {
-  const normalized = text
+  const protectedAcronyms = text.replace(/\b(AI|AGI|ASI|CEO|GPU|LLM)s?\b/g, (_, acronym: string) => `technical${acronym.toLocaleLowerCase()}`);
+  const normalized = protectedAcronyms
     .toLocaleLowerCase()
+    .replace(/\bcan[’']t\b/gu, "cannot")
+    .replace(/\bwon[’']t\b/gu, "will not")
+    .replace(/\b([\p{L}]+)n[’']t\b/gu, "$1")
+    .replace(/\b([\p{L}]+)[’'](?:s|re|ve|ll|d|m)\b/gu, "$1")
     .replace(/[’']/g, " ")
     .replace(/[^\p{L}\p{N}\s-]/gu, " ");
   const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
   return [...segmenter.segment(normalized)]
     .filter((part) => part.isWordLike)
     .map((part) => part.segment.replace(/^-+|-+$/g, ""))
-    .filter((word) => word.length > 2 && !/^\d+$/.test(word));
+    .filter((word) => word.length > 2 && !/^\d+$/.test(word))
+    .map((word) => word.startsWith("technical") ? word.slice("technical".length) : word);
 }
 
 function isSignificant(word: string) {
-  return !FR_STOP.has(word) && !EN_STOP.has(word) && !CONVERSATION_STOP.has(word) && !CAPTION_CUES.has(word);
+  if (TECHNICAL_SHORTS.has(word)) return true;
+  return !FR_STOP.has(word) && !EN_STOP.has(word) && !CONVERSATION_STOP.has(word) && !CAPTION_CUES.has(word) && !TOKEN_ARTIFACTS.has(word);
 }
 
 function tokenize(text: string): string[] {
@@ -83,24 +93,33 @@ function tokenize(text: string): string[] {
 
 function buildWords(segments: Segment[], limit = 80): WordDatum[] {
   const map = new Map<string, { count: number; timestamps: Set<number> }>();
-  for (const segment of segments) {
-    const tokens = rawTokens(segment.text);
-    for (const word of tokens.filter(isSignificant)) {
+  const stream = segments.flatMap((segment, segmentIndex) => rawTokens(segment.text).map((word) => ({ word, start: segment.start, segmentIndex })));
+
+  for (const token of stream) {
+    if (isSignificant(token.word) && !ISOLATED_GENERIC.has(token.word)) {
+      const word = token.word;
       const item = map.get(word) ?? { count: 0, timestamps: new Set<number>() };
       item.count += 1;
-      item.timestamps.add(Math.max(0, Math.floor(segment.start)));
+      item.timestamps.add(Math.max(0, Math.floor(token.start)));
       map.set(word, item);
     }
-    for (const length of [2, 3]) {
-      for (let index = 0; index <= tokens.length - length; index++) {
-        const phraseTokens = tokens.slice(index, index + length);
-        if (!phraseTokens.every(isSignificant) || new Set(phraseTokens).size < length) continue;
-        const phrase = phraseTokens.join(" ");
-        const item = map.get(phrase) ?? { count: 0, timestamps: new Set<number>() };
-        item.count += 1;
-        item.timestamps.add(Math.max(0, Math.floor(segment.start)));
-        map.set(phrase, item);
-      }
+  }
+
+  for (const length of [2, 3, 4]) {
+    for (let index = 0; index <= stream.length - length; index++) {
+      const phraseTokens = stream.slice(index, index + length);
+      const first = phraseTokens[0];
+      const last = phraseTokens.at(-1)!;
+      if (last.segmentIndex - first.segmentIndex > 1 || last.start - first.start > 20) continue;
+      if (phraseTokens.some((token) => TOKEN_ARTIFACTS.has(token.word) || CONVERSATION_STOP.has(token.word) || CAPTION_CUES.has(token.word))) continue;
+      if (!isSignificant(first.word) || !isSignificant(last.word)) continue;
+      const meaningful = phraseTokens.map((token) => token.word).filter(isSignificant);
+      if (meaningful.length < 2 || new Set(meaningful).size < 2) continue;
+      const phrase = phraseTokens.map((token) => token.word).join(" ");
+      const item = map.get(phrase) ?? { count: 0, timestamps: new Set<number>() };
+      item.count += 1;
+      item.timestamps.add(Math.max(0, Math.floor(first.start)));
+      map.set(phrase, item);
     }
   }
   return [...map.entries()]
