@@ -63,7 +63,10 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(aiRoute, /relevance/);
   assert.match(aiRoute, /minimumWordCount/);
   assert.match(aiRoute, /id\|libellé\|occurrences/);
-  assert.match(aiRoute, /70 % de concepts concrets et spécifiques/);
+  assert.match(aiRoute, /4 à 7 axes thématiques/);
+  assert.match(aiRoute, /Aucun axe ne doit occuper plus de 35 %/);
+  assert.match(aiRoute, /aucun axe majeur de la vidéo ne doit être absent/);
+  assert.match(aiRoute, /65 % de concepts concrets et spécifiques/);
   assert.match(aiRoute, /Pénalise fortement les mots abstraits ou génériques isolés/);
   assert.match(aiRoute, /La fréquence seule ne suffit pas/);
   assert.match(aiRoute, /AI_UNAVAILABLE/);

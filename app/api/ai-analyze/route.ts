@@ -47,12 +47,16 @@ export async function POST(request: NextRequest) {
   const proSelectionRules = isPro ? `
 Règles éditoriales Pro obligatoires:
 - Le nuage sert à comprendre précisément la vidéo et à naviguer vers des passages utiles, pas à produire une liste de thèmes génériques.
-- Compose la sélection avec environ 70 % de concepts concrets et spécifiques (noms propres, entreprises, technologies, phénomènes, risques, mécanismes, lieux ou expressions techniques) et au maximum 30 % d'enjeux généraux réellement centraux.
-- Privilégie systématiquement une expression de 2 ou 3 mots lorsqu'elle est plus informative qu'un mot isolé. Par exemple, préfère un équivalent candidat de « alignment problem », « concentration of power », « AI regulation » ou « job displacement » à « problem », « power », « regulation » ou « jobs ».
+- Avant de choisir les concepts, identifie mentalement les 4 à 7 axes thématiques qui structurent réellement cette transcription. Déduis-les uniquement du contenu; n'utilise aucune liste de thèmes prédéfinis.
+- Estime l'importance de chaque axe selon le temps qui lui est consacré, sa fréquence, sa place dans l'argumentation et son utilité pour comprendre la vidéo.
+- Répartis les concepts entre ces axes proportionnellement à leur importance. Chaque axe majeur doit être représenté par au moins un concept, et idéalement deux. Aucun axe ne doit occuper plus de 35 % de la sélection, sauf si la vidéo ne traite véritablement que d'un seul sujet.
+- Lorsque le contenu les distingue, couvre plusieurs fonctions narratives pertinentes parmi: sujet central, acteurs, causes, mécanismes, conséquences, exemples, controverses, décisions, solutions ou conclusions. Ces fonctions sont des repères généraux, pas des catégories obligatoires.
+- Compose la sélection avec environ 65 % de concepts concrets et spécifiques (noms propres, organisations, objets, lieux, phénomènes, mécanismes ou expressions distinctives) et jusqu'à 35 % d'enjeux généraux indispensables à la couverture complète.
+- Privilégie une expression de 2 à 4 mots lorsqu'elle est plus informative que son mot isolé, mais refuse les fragments de phrase, répétitions internes et associations grammaticalement incohérentes.
 - Pénalise fortement les mots abstraits ou génériques isolés tels que world, future, problem, power, humans, people, things, time, need, work, good, bad, big, new et leurs équivalents français. Ne les conserve que s'ils sont indispensables au propos et qu'aucun candidat plus précis ne les remplace.
 - Évite les doublons sémantiques et les concepts emboîtés: si une expression précise est retenue, ne retiens pas séparément son mot générique, sauf si les deux désignent clairement des idées différentes dans la transcription.
 - La fréquence seule ne suffit pas. Un concept rare mais distinctif de cette vidéo doit devancer un mot fréquent et interchangeable avec n'importe quelle conversation.
-- Vérifie mentalement que les 10 concepts les mieux notés permettraient à une personne qui n'a pas vu la vidéo d'en reconnaître le sujet, les acteurs, les mécanismes et les risques.
+- Avant de répondre, effectue deux contrôles: aucun axe majeur de la vidéo ne doit être absent, et les 10 concepts les mieux notés doivent permettre à une personne qui n'a pas vu la vidéo d'en reconnaître le sujet et les principales dimensions.
 ` : "";
   const prompt = `Tu analyses la transcription d'une vidéo en ${String(body.language || "français ou anglais")}.
 Retourne uniquement un objet JSON avec:
