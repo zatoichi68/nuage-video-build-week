@@ -39,6 +39,7 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(page, /completeConcepts/);
   assert.match(page, /new Set\(phraseWords\)\.size/);
   assert.match(page, /join\(""\)\.replace/);
+  assert.match(page, /token === "intelligent"/);
   assert.match(page, /for \(const length of \[2, 3, 4\]\)/);
   assert.match(page, /segmentIndex > 1/);
   assert.match(page, /dedupeConcepts/);

@@ -62,8 +62,8 @@ const CONVERSATION_STOP = new Set(`
 const CAPTION_CUES = new Set(`applause applauses cheering cheers laughter laughs music noise silence singing cough coughs coughing clears throat inaudible snort snorts`.split(/\s+/));
 const TOKEN_ARTIFACTS = new Set(`ais ain aren couldn didn doesn hadn hasn haven isn shouldn wasn weren wouldn`.split(/\s+/));
 const ISOLATED_GENERIC = new Set(`
-  believe charge close conversation especially help high huge kids little often pace plan plans power public
-  research scenario scenarios train try using ways
+  bad believe charge close conversation especially help high huge kids little often pace plan plans power problem
+  problems public research scenario scenarios train try using ways year years
   aide croire élevé élevée énorme enfants façons peu plan plans pouvoir proche public publique recherche scénario
   scénarios souvent surtout utiliser
 `.split(/\s+/));
@@ -154,7 +154,10 @@ function buildWords(segments: Segment[], limit = 80): WordDatum[] {
 }
 
 function normalizedConceptTokens(word: string) {
-  return word.split(/\s+/).map((token) => token.length > 4 && token.endsWith("s") && !token.endsWith("ss") ? token.slice(0, -1) : token);
+  return word.split(/\s+/).map((token) => {
+    if (token === "intelligent") return "intelligence";
+    return token.length > 4 && token.endsWith("s") && !token.endsWith("ss") ? token.slice(0, -1) : token;
+  });
 }
 
 function dedupeConcepts(concepts: Array<{ word: string; relevance: number }>) {
