@@ -55,6 +55,9 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(aiRoute, /relevance/);
   assert.match(aiRoute, /minimumWordCount/);
   assert.match(aiRoute, /id\|libellé\|occurrences/);
+  assert.match(aiRoute, /70 % de concepts concrets et spécifiques/);
+  assert.match(aiRoute, /Pénalise fortement les mots abstraits ou génériques isolés/);
+  assert.match(aiRoute, /La fréquence seule ne suffit pas/);
   assert.match(aiRoute, /AI_UNAVAILABLE/);
   assert.match(summaryRoute, /OPENROUTER_API_KEY/);
   assert.match(summaryRoute, /gemma-4-26b-a4b-it:free/);

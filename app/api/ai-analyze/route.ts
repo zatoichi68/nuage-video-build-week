@@ -44,9 +44,20 @@ export async function POST(request: NextRequest) {
   const candidateList = candidates.map(({ word, count }, id) => `${id}|${word}|${count}`).join("\n");
   const minimumWordCount = Math.min(20, candidates.length);
   const requestedWordCount = Math.min(30, candidates.length);
+  const proSelectionRules = isPro ? `
+Règles éditoriales Pro obligatoires:
+- Le nuage sert à comprendre précisément la vidéo et à naviguer vers des passages utiles, pas à produire une liste de thèmes génériques.
+- Compose la sélection avec environ 70 % de concepts concrets et spécifiques (noms propres, entreprises, technologies, phénomènes, risques, mécanismes, lieux ou expressions techniques) et au maximum 30 % d'enjeux généraux réellement centraux.
+- Privilégie systématiquement une expression de 2 ou 3 mots lorsqu'elle est plus informative qu'un mot isolé. Par exemple, préfère un équivalent candidat de « alignment problem », « concentration of power », « AI regulation » ou « job displacement » à « problem », « power », « regulation » ou « jobs ».
+- Pénalise fortement les mots abstraits ou génériques isolés tels que world, future, problem, power, humans, people, things, time, need, work, good, bad, big, new et leurs équivalents français. Ne les conserve que s'ils sont indispensables au propos et qu'aucun candidat plus précis ne les remplace.
+- Évite les doublons sémantiques et les concepts emboîtés: si une expression précise est retenue, ne retiens pas séparément son mot générique, sauf si les deux désignent clairement des idées différentes dans la transcription.
+- La fréquence seule ne suffit pas. Un concept rare mais distinctif de cette vidéo doit devancer un mot fréquent et interchangeable avec n'importe quelle conversation.
+- Vérifie mentalement que les 10 concepts les mieux notés permettraient à une personne qui n'a pas vu la vidéo d'en reconnaître le sujet, les acteurs, les mécanismes et les risques.
+` : "";
   const prompt = `Tu analyses la transcription d'une vidéo en ${String(body.language || "français ou anglais")}.
 Retourne uniquement un objet JSON avec:
 - "concepts": exactement ${requestedWordCount} objets {"id": number, "relevance": number}. "id" doit être un identifiant de la liste candidate. "relevance" va de 0 à 100 et mesure l'importance du concept pour comprendre la vidéo. Privilégie les sujets, noms, objets, lieux, œuvres et idées spécifiques. Écarte strictement les tics de langage, verbes génériques et termes vagues. Ne retourne aucun libellé, uniquement les identifiants.
+${proSelectionRules}
 Mots candidats au format id|libellé|occurrences:
 ${candidateList}
 
