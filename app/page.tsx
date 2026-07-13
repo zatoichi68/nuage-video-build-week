@@ -156,6 +156,7 @@ function buildWords(segments: Segment[], limit = 80): WordDatum[] {
 function normalizedConceptTokens(word: string) {
   return word.split(/\s+/).map((token) => {
     if (token === "intelligent") return "intelligence";
+    if (token.length > 4 && token.endsWith("ies")) return `${token.slice(0, -3)}y`;
     return token.length > 4 && token.endsWith("s") && !token.endsWith("ss") ? token.slice(0, -1) : token;
   });
 }
@@ -170,10 +171,13 @@ function dedupeConcepts(concepts: Array<{ word: string; relevance: number }>) {
       if (seen.has(key)) return false;
       seen.add(key); return true;
     });
-  const phraseTokens = unique.filter((concept) => concept.word.includes(" ")).map((concept) => new Set(normalizedConceptTokens(concept.word)));
+  const selectedTokenSets: Array<Set<string>> = [];
   return unique.filter((concept) => {
     const tokens = normalizedConceptTokens(concept.word);
-    return tokens.length > 1 || !phraseTokens.some((phrase) => phrase.has(tokens[0]));
+    const tokenSet = new Set(tokens);
+    if (selectedTokenSets.some((existing) => tokens.every((token) => existing.has(token)))) return false;
+    selectedTokenSets.push(tokenSet);
+    return true;
   }).slice(0, 30);
 }
 
