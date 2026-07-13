@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { hasValidProPassword } from "../../lib/pro-access";
 
-const MODEL = "google/gemma-4-26b-a4b-it:free";
+const STANDARD_MODEL = "google/gemma-4-26b-a4b-it:free";
+const PRO_MODEL = "google/gemini-2.5-flash";
 
 type Candidate = { word: string; count: number };
 
@@ -23,9 +25,15 @@ export async function POST(request: NextRequest) {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) return NextResponse.json({ code: "AI_NOT_CONFIGURED", message: "L’analyse IA n’est pas configurée." }, { status: 503 });
 
-  let body: { transcript?: unknown; candidates?: unknown; language?: unknown };
+  let body: { transcript?: unknown; candidates?: unknown; language?: unknown; tier?: unknown; password?: unknown };
   try { body = await request.json(); }
   catch { return NextResponse.json({ code: "INVALID_REQUEST", message: "Requête IA invalide." }, { status: 400 }); }
+
+  const isPro = body.tier === "pro";
+  if (isPro && !hasValidProPassword(body.password)) {
+    return NextResponse.json({ code: "PRO_UNAUTHORIZED", message: "Accès Pro non autorisé." }, { status: 401 });
+  }
+  const model = isPro ? PRO_MODEL : STANDARD_MODEL;
 
   const transcript = typeof body.transcript === "string" ? sampleTranscript(body.transcript) : "";
   const candidates = Array.isArray(body.candidates)
@@ -46,7 +54,7 @@ Transcription:
 ${transcript}`;
 
   const attempts: Array<{ model: string; status?: number; reason: string }> = [];
-  for (const model of [MODEL]) {
+  for (const selectedModel of [model]) {
     try {
       const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
@@ -57,7 +65,7 @@ ${transcript}`;
           "x-title": "Nuage vidéo",
         },
         body: JSON.stringify({
-          model,
+          model: selectedModel,
           messages: [{ role: "user", content: prompt }],
           temperature: 0.15,
           max_tokens: 1200,
@@ -66,12 +74,12 @@ ${transcript}`;
       });
       if (!response.ok) {
         const failure = await response.text();
-        attempts.push({ model, status: response.status, reason: failure.slice(0, 180) });
+        attempts.push({ model: selectedModel, status: response.status, reason: failure.slice(0, 180) });
         continue;
       }
       const result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
       const content = result.choices?.[0]?.message?.content;
-      if (!content) { attempts.push({ model, reason: "empty_content" }); continue; }
+      if (!content) { attempts.push({ model: selectedModel, reason: "empty_content" }); continue; }
       const parsed = parseJson(content);
       const allowed = new Set(candidates.map((item) => item.word));
       const rawConcepts: unknown[] = Array.isArray(parsed.concepts)
@@ -89,10 +97,10 @@ ${transcript}`;
         const value = "relevance" in item && typeof item.relevance === "number" ? item.relevance : 50;
         return [{ word, relevance: Math.max(0, Math.min(100, Math.round(value))) }];
       }).sort((a, b) => b.relevance - a.relevance).slice(0, 30);
-      if (concepts.length >= minimumWordCount) return NextResponse.json({ concepts, summary: [], model });
-      attempts.push({ model, reason: `invalid_result:${concepts.length}_concepts` });
+      if (concepts.length >= minimumWordCount) return NextResponse.json({ concepts, summary: [], model: selectedModel, tier: isPro ? "pro" : "standard" });
+      attempts.push({ model: selectedModel, reason: `invalid_result:${concepts.length}_concepts` });
     } catch (reason) {
-      attempts.push({ model, reason: reason instanceof Error ? reason.message.slice(0, 180) : "unknown_error" });
+      attempts.push({ model: selectedModel, reason: reason instanceof Error ? reason.message.slice(0, 180) : "unknown_error" });
     }
   }
 

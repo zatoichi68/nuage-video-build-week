@@ -20,11 +20,13 @@ test("server-renders the Nuage application", async () => {
 });
 
 test("ships the analysis route and accessible interaction labels", async () => {
-  const [page, route, aiRoute, summaryRoute] = await Promise.all([
+  const [page, route, aiRoute, summaryRoute, proRoute, proAccess] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/api/analyze/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/ai-analyze/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/ai-summary/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/pro-access/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/lib/pro-access.ts", import.meta.url), "utf8"),
   ]);
   assert.match(page, /Intl\.Segmenter/);
   assert.match(page, /CONVERSATION_STOP/);
@@ -44,6 +46,8 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(route, /videoIdFromUrl/);
   assert.match(aiRoute, /OPENROUTER_API_KEY/);
   assert.match(aiRoute, /google\/gemma-4-26b-a4b-it:free/);
+  assert.match(aiRoute, /google\/gemini-2\.5-flash/);
+  assert.match(aiRoute, /hasValidProPassword/);
   assert.match(aiRoute, /sampleTranscript/);
   assert.doesNotMatch(aiRoute, /openrouter\/free/);
   assert.doesNotMatch(aiRoute, /gpt-oss-20b:free/);
@@ -54,9 +58,16 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(aiRoute, /AI_UNAVAILABLE/);
   assert.match(summaryRoute, /OPENROUTER_API_KEY/);
   assert.match(summaryRoute, /gemma-4-26b-a4b-it:free/);
+  assert.match(summaryRoute, /gemini-2\.5-flash/);
+  assert.match(summaryRoute, /hasValidProPassword/);
   assert.match(summaryRoute, /record\.sentence/);
   assert.match(page, /RÉSUMÉ IA/);
   assert.match(page, /navigator\.language/);
   assert.match(page, /language-switch/);
   assert.match(page, /Promise\.all/);
+  assert.match(page, /Nuage Pro/);
+  assert.match(page, /\/api\/pro-access/);
+  assert.doesNotMatch(page, /zatoichi/);
+  assert.match(proRoute, /INVALID_PASSWORD/);
+  assert.match(proAccess, /PRO_ACCESS_PASSWORD/);
 });

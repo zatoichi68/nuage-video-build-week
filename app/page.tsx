@@ -14,6 +14,7 @@ type AnalysisResponse = {
 };
 type WordDatum = { word: string; count: number; timestamps: number[]; relevance?: number; score?: number };
 type UiLanguage = "fr" | "en";
+type AnalysisTier = "standard" | "pro";
 
 const UI = {
   fr: {
@@ -26,6 +27,8 @@ const UI = {
     quote: "CITATION", quoteHint: "Survolez un horodatage pour lire l’extrait correspondant.", timestampAction: "afficher la citation et lire la vidéo",
     hoverHint: "Survolez un mot pour voir ses occurrences et naviguer dans la vidéo.", brief: "EN BREF", aiSummary: "RÉSUMÉ IA", localSummary: "RÉSUMÉ LOCAL",
     summaryA: "Le résumé,", summaryB: "sans détour.", privacy: "Les transcriptions restent dans votre navigateur après analyse.", footer: "Fait pour les curieux pressés.", home: "Nuage — accueil",
+    standard: "Standard", pro: "Pro", proTitle: "Déverrouiller Nuage Pro", proDescription: "Gemini 2.5 Flash sélectionne les concepts et rédige le résumé avec une compréhension plus fine des longues vidéos.",
+    password: "Mot de passe", unlock: "Déverrouiller", unlocking: "Vérification…", cancel: "Annuler", invalidPassword: "Mot de passe incorrect.", proUnavailable: "Le mode Pro est temporairement indisponible.", proActive: "Gemini 2.5 Flash",
   },
   en: {
     tagline: "See the essentials. Jump to the right moment.", analysis: "VIDEO ANALYSIS", headlineA: "One long video.", headlineB: "A few words are enough.",
@@ -37,6 +40,8 @@ const UI = {
     quote: "QUOTE", quoteHint: "Hover over a timestamp to read the corresponding excerpt.", timestampAction: "show quote and play video",
     hoverHint: "Hover over a word to view occurrences and navigate through the video.", brief: "IN BRIEF", aiSummary: "AI SUMMARY", localSummary: "LOCAL SUMMARY",
     summaryA: "The summary,", summaryB: "straight to the point.", privacy: "Transcripts remain in your browser after analysis.", footer: "Made for curious people in a hurry.", home: "Nuage — home",
+    standard: "Standard", pro: "Pro", proTitle: "Unlock Nuage Pro", proDescription: "Gemini 2.5 Flash selects concepts and writes the summary with a deeper understanding of long videos.",
+    password: "Password", unlock: "Unlock", unlocking: "Checking…", cancel: "Cancel", invalidPassword: "Incorrect password.", proUnavailable: "Pro mode is temporarily unavailable.", proActive: "Gemini 2.5 Flash",
   },
 } as const;
 
@@ -291,6 +296,12 @@ function MiniPlayer({ videoId, start }: { videoId: string; start: number }) {
 
 export default function Home() {
   const [uiLanguage, setUiLanguage] = useState<UiLanguage>("fr");
+  const [analysisTier, setAnalysisTier] = useState<AnalysisTier>("standard");
+  const [proPassword, setProPassword] = useState("");
+  const [proDialogOpen, setProDialogOpen] = useState(false);
+  const [proPasswordInput, setProPasswordInput] = useState("");
+  const [proError, setProError] = useState("");
+  const [proChecking, setProChecking] = useState(false);
   const [url, setUrl] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
   const [error, setError] = useState("");
@@ -313,6 +324,24 @@ export default function Home() {
 
   function chooseLanguage(language: UiLanguage) {
     setUiLanguage(language); sessionStorage.setItem("nuage-language", language); document.documentElement.lang = language;
+  }
+
+  function chooseTier(tier: AnalysisTier) {
+    if (tier === "standard" || proPassword) { setAnalysisTier(tier); return; }
+    setProError(""); setProPasswordInput(""); setProDialogOpen(true);
+  }
+
+  async function unlockPro(event: FormEvent) {
+    event.preventDefault(); setProChecking(true); setProError("");
+    try {
+      const response = await fetch("/api/pro-access", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: proPasswordInput }) });
+      if (!response.ok) {
+        const payload = await response.json() as { code?: string };
+        setProError(payload.code === "INVALID_PASSWORD" ? t.invalidPassword : t.proUnavailable); return;
+      }
+      setProPassword(proPasswordInput); setAnalysisTier("pro"); setProDialogOpen(false); setProPasswordInput("");
+    } catch { setProError(t.proUnavailable); }
+    finally { setProChecking(false); }
   }
 
   const candidates = useMemo(() => data ? buildWords(data.segments, 180) : [], [data]);
@@ -354,8 +383,8 @@ export default function Home() {
     const transcript = result.segments.map((segment) => segment.text).join(" ");
     try {
       const [conceptResponse, summaryResponse] = await Promise.all([
-        fetch("/api/ai-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, candidates: localCandidates.map(({ word, count }) => ({ word, count })), language: result.language }) }),
-        fetch("/api/ai-summary", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, language: result.language }) }),
+        fetch("/api/ai-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, candidates: localCandidates.map(({ word, count }) => ({ word, count })), language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }) }),
+        fetch("/api/ai-summary", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }) }),
       ]);
       if (conceptResponse.ok) {
         const enhanced = await conceptResponse.json() as { concepts: Array<{ word: string; relevance: number }>; model: string };
@@ -381,7 +410,7 @@ export default function Home() {
     <main>
       <header className="topbar">
         <a className="brand" href="#top" aria-label={t.home}><span>NUAGE</span><i /></a>
-        <div className="header-actions"><span className="tagline">{t.tagline}</span><div className="language-switch" aria-label="Language"><button className={uiLanguage === "fr" ? "active" : ""} onClick={() => chooseLanguage("fr")} aria-pressed={uiLanguage === "fr"}>FR</button><span>/</span><button className={uiLanguage === "en" ? "active" : ""} onClick={() => chooseLanguage("en")} aria-pressed={uiLanguage === "en"}>EN</button></div></div>
+        <div className="header-actions"><span className="tagline">{t.tagline}</span><div className="tier-switch" aria-label="Analysis mode"><button className={analysisTier === "standard" ? "active" : ""} onClick={() => chooseTier("standard")} aria-pressed={analysisTier === "standard"}>{t.standard}</button><button className={analysisTier === "pro" ? "active pro" : "pro"} onClick={() => chooseTier("pro")} aria-pressed={analysisTier === "pro"}>{t.pro}<sup>◆</sup></button></div><div className="language-switch" aria-label="Language"><button className={uiLanguage === "fr" ? "active" : ""} onClick={() => chooseLanguage("fr")} aria-pressed={uiLanguage === "fr"}>FR</button><span>/</span><button className={uiLanguage === "en" ? "active" : ""} onClick={() => chooseLanguage("en")} aria-pressed={uiLanguage === "en"}>EN</button></div></div>
       </header>
 
       <section id="top" className="hero">
@@ -396,7 +425,7 @@ export default function Home() {
           </div>
           {error && <p id="form-error" className="error" role="alert">{error}</p>}
         </form>
-        <div className="promise"><span>●</span> {t.promise}</div>
+        <div className="promise"><span>●</span> {analysisTier === "pro" ? `${t.proActive} · ${t.pro}` : t.promise}</div>
       </section>
 
       {status === "loading" && <section className="loading" aria-live="polite"><div className="loader" /><p>{t.loading}</p></section>}
@@ -404,7 +433,7 @@ export default function Home() {
       {data && (
         <section className="results" aria-live="polite">
           <div className="result-head">
-            <div><div className="eyebrow"><span>02</span> {t.cloud}</div><h2>{data.title}</h2><p>{data.author || "YouTube"} · {data.language.toUpperCase()} · {data.isAutoGenerated ? t.autoCaptions : t.captions} · {aiModel ? t.aiSelection : t.localSelection}</p></div>
+            <div><div className="eyebrow"><span>02</span> {t.cloud}</div><h2>{data.title}</h2><p>{data.author || "YouTube"} · {data.language.toUpperCase()} · {data.isAutoGenerated ? t.autoCaptions : t.captions} · {aiModel ? t.aiSelection : t.localSelection}{analysisTier === "pro" && aiModel ? ` · ${t.pro}` : ""}</p></div>
             <button className="reset" onClick={reset}>{t.newVideo}</button>
           </div>
 
@@ -445,6 +474,16 @@ export default function Home() {
       )}
 
       <footer><span>NUAGE</span><p>{t.privacy}</p><b>{t.footer}</b></footer>
+
+      {proDialogOpen && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setProDialogOpen(false); }}>
+        <section className="pro-modal" role="dialog" aria-modal="true" aria-labelledby="pro-title">
+          <button className="modal-close" onClick={() => setProDialogOpen(false)} aria-label={t.cancel}>×</button>
+          <span className="pro-kicker">NUAGE PRO ◆</span><h2 id="pro-title">{t.proTitle}</h2><p>{t.proDescription}</p>
+          <form onSubmit={unlockPro}><label htmlFor="pro-password">{t.password}</label><input id="pro-password" type="password" value={proPasswordInput} onChange={(event) => setProPasswordInput(event.target.value)} autoFocus required autoComplete="current-password" />
+            {proError && <p className="pro-error" role="alert">{proError}</p>}<div className="modal-actions"><button type="button" onClick={() => setProDialogOpen(false)}>{t.cancel}</button><button className="unlock" type="submit" disabled={proChecking}>{proChecking ? t.unlocking : t.unlock}</button></div>
+          </form>
+        </section>
+      </div>}
     </main>
   );
 }

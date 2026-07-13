@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { hasValidProPassword } from "../../lib/pro-access";
 
-const MODEL = "google/gemma-4-26b-a4b-it:free";
+const STANDARD_MODEL = "google/gemma-4-26b-a4b-it:free";
+const PRO_MODEL = "google/gemini-2.5-flash";
 
 function sampleTranscript(value: string, maxLength = 100_000) {
   if (value.length <= maxLength) return value;
@@ -41,9 +43,12 @@ function parseSummary(content: string) {
 export async function POST(request: NextRequest) {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) return NextResponse.json({ code: "AI_NOT_CONFIGURED" }, { status: 503 });
-  let body: { transcript?: unknown; language?: unknown };
+  let body: { transcript?: unknown; language?: unknown; tier?: unknown; password?: unknown };
   try { body = await request.json(); }
   catch { return NextResponse.json({ code: "INVALID_REQUEST" }, { status: 400 }); }
+  const isPro = body.tier === "pro";
+  if (isPro && !hasValidProPassword(body.password)) return NextResponse.json({ code: "PRO_UNAUTHORIZED" }, { status: 401 });
+  const model = isPro ? PRO_MODEL : STANDARD_MODEL;
   if (typeof body.transcript !== "string" || !body.transcript.trim()) return NextResponse.json({ code: "INVALID_REQUEST" }, { status: 400 });
 
   const prompt = `Résume cette transcription en 4 à 6 phrases autonomes, factuelles et non redondantes, dans sa langue principale (${String(body.language || "français ou anglais")}). Couvre les thèmes essentiels et les conclusions. Retourne uniquement un JSON {"summary":["phrase 1","phrase 2"]}.\n\n${sampleTranscript(body.transcript)}`;
@@ -56,12 +61,12 @@ export async function POST(request: NextRequest) {
         "http-referer": "https://nuage-video.estebanriu.chatgpt.site",
         "x-title": "Nuage vidéo",
       },
-      body: JSON.stringify({ model: MODEL, messages: [{ role: "user", content: prompt }], temperature: 0.2, max_tokens: 900, reasoning: { enabled: false } }),
+      body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], temperature: 0.2, max_tokens: 900, reasoning: { enabled: false } }),
     });
     if (!response.ok) return NextResponse.json({ code: "AI_UNAVAILABLE" }, { status: 502 });
     const result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
     const summary = parseSummary(result.choices?.[0]?.message?.content ?? "");
     if (summary.length < 3) return NextResponse.json({ code: "INVALID_RESULT" }, { status: 502 });
-    return NextResponse.json({ summary, model: MODEL });
+    return NextResponse.json({ summary, model, tier: isPro ? "pro" : "standard" });
   } catch { return NextResponse.json({ code: "AI_UNAVAILABLE" }, { status: 502 }); }
 }
