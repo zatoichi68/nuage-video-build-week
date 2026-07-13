@@ -8,7 +8,7 @@ type Candidate = { word: string; count: number };
 
 function parseJson(content: string) {
   const cleaned = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  return JSON.parse(cleaned) as { concepts?: unknown; selectedWords?: unknown; summary?: unknown };
+  return JSON.parse(cleaned) as { axes?: unknown; concepts?: unknown; selectedWords?: unknown; summary?: unknown };
 }
 
 function sampleTranscript(value: string, maxLength = 120_000) {
@@ -58,9 +58,17 @@ Règles éditoriales Pro obligatoires:
 - La fréquence seule ne suffit pas. Un concept rare mais distinctif de cette vidéo doit devancer un mot fréquent et interchangeable avec n'importe quelle conversation.
 - Avant de répondre, effectue deux contrôles: aucun axe majeur de la vidéo ne doit être absent, et les 10 concepts les mieux notés doivent permettre à une personne qui n'a pas vu la vidéo d'en reconnaître le sujet et les principales dimensions.
 ` : "";
+  const outputContract = isPro
+    ? `- "axes": de 4 à 7 objets {"name": string, "importance": number, "conceptIds": number[]}.
+  - "name" décrit brièvement un axe réellement présent dans la transcription.
+  - "importance" va de 1 à 100; la somme des importances doit être proche de 100.
+  - "conceptIds" contient les identifiants candidats de cet axe, classés du plus important au moins important.
+  - Retourne exactement ${requestedWordCount} identifiants uniques au total, avec au moins 2 identifiants par axe. Un identifiant ne peut appartenir qu'à un seul axe.`
+    : `- "concepts": exactement ${requestedWordCount} objets {"id": number, "relevance": number}. "id" doit être un identifiant de la liste candidate. "relevance" va de 0 à 100 et mesure l'importance du concept pour comprendre la vidéo.`;
   const prompt = `Tu analyses la transcription d'une vidéo en ${String(body.language || "français ou anglais")}.
 Retourne uniquement un objet JSON avec:
-- "concepts": exactement ${requestedWordCount} objets {"id": number, "relevance": number}. "id" doit être un identifiant de la liste candidate. "relevance" va de 0 à 100 et mesure l'importance du concept pour comprendre la vidéo. Privilégie les sujets, noms, objets, lieux, œuvres et idées spécifiques. Écarte strictement les tics de langage, verbes génériques et termes vagues. Ne retourne aucun libellé, uniquement les identifiants.
+${outputContract}
+Privilégie les sujets, noms, objets, lieux, œuvres et idées spécifiques. Écarte strictement les tics de langage, verbes génériques et termes vagues. N'invente aucun concept absent de la liste candidate.
 ${proSelectionRules}
 Mots candidats au format id|libellé|occurrences:
 ${candidateList}
@@ -83,7 +91,7 @@ ${transcript}`;
           model: selectedModel,
           messages: [{ role: "user", content: prompt }],
           temperature: 0.15,
-          max_tokens: 1200,
+          max_tokens: isPro ? 1600 : 1200,
           reasoning: { enabled: false },
         }),
       });
@@ -97,9 +105,37 @@ ${transcript}`;
       if (!content) { attempts.push({ model: selectedModel, reason: "empty_content" }); continue; }
       const parsed = parseJson(content);
       const allowed = new Set(candidates.map((item) => item.word));
-      const rawConcepts: unknown[] = Array.isArray(parsed.concepts)
-        ? parsed.concepts
-        : Array.isArray(parsed.selectedWords) ? parsed.selectedWords.map((word, index) => ({ word, relevance: 100 - index })) : [];
+      let validatedAxes: Array<{ name: string; importance: number; conceptIds: number[] }> = [];
+      let rawConcepts: unknown[] = [];
+      if (isPro && Array.isArray(parsed.axes)) {
+        const usedIds = new Set<number>();
+        validatedAxes = parsed.axes.flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const name = "name" in item && typeof item.name === "string" ? item.name.trim() : "";
+          const importance = "importance" in item && typeof item.importance === "number" ? Math.max(1, Math.min(100, item.importance)) : 0;
+          const ids = "conceptIds" in item && Array.isArray(item.conceptIds)
+            ? item.conceptIds.filter((id): id is number => typeof id === "number" && Number.isInteger(id) && id >= 0 && id < candidates.length && !usedIds.has(id))
+            : [];
+          if (!name || !importance || ids.length < 2) return [];
+          ids.forEach((id) => usedIds.add(id));
+          return [{ name, importance, conceptIds: ids }];
+        }).slice(0, 7);
+        const uniqueAxisNames = new Set(validatedAxes.map((axis) => axis.name.toLocaleLowerCase()));
+        const totalIds = validatedAxes.reduce((sum, axis) => sum + axis.conceptIds.length, 0);
+        const totalImportance = validatedAxes.reduce((sum, axis) => sum + axis.importance, 0);
+        const largestAxis = Math.max(0, ...validatedAxes.map((axis) => axis.conceptIds.length));
+        const axesAreValid = validatedAxes.length >= 4 && uniqueAxisNames.size === validatedAxes.length && totalIds >= minimumWordCount && totalImportance >= 80 && totalImportance <= 120 && largestAxis <= Math.ceil(totalIds * 0.4);
+        if (axesAreValid) {
+          rawConcepts = validatedAxes.flatMap((axis) => axis.conceptIds.map((id, index) => ({
+            id,
+            relevance: Math.round(axis.importance * 0.72 + 28 * (1 - index / Math.max(1, axis.conceptIds.length))),
+          })));
+        }
+      } else {
+        rawConcepts = Array.isArray(parsed.concepts)
+          ? parsed.concepts
+          : Array.isArray(parsed.selectedWords) ? parsed.selectedWords.map((word, index) => ({ word, relevance: 100 - index })) : [];
+      }
       const seen = new Set<string>();
       const concepts = rawConcepts.flatMap((item) => {
         if (!item || typeof item !== "object") return [];
@@ -112,7 +148,7 @@ ${transcript}`;
         const value = "relevance" in item && typeof item.relevance === "number" ? item.relevance : 50;
         return [{ word, relevance: Math.max(0, Math.min(100, Math.round(value))) }];
       }).sort((a, b) => b.relevance - a.relevance).slice(0, 30);
-      if (concepts.length >= minimumWordCount) return NextResponse.json({ concepts, summary: [], model: selectedModel, tier: isPro ? "pro" : "standard" });
+      if (concepts.length >= minimumWordCount) return NextResponse.json({ concepts, axes: isPro ? validatedAxes : undefined, summary: [], model: selectedModel, tier: isPro ? "pro" : "standard" });
       attempts.push({ model: selectedModel, reason: `invalid_result:${concepts.length}_concepts` });
     } catch (reason) {
       attempts.push({ model: selectedModel, reason: reason instanceof Error ? reason.message.slice(0, 180) : "unknown_error" });

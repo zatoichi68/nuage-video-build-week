@@ -119,6 +119,9 @@ function buildWords(segments: Segment[], limit = 80): WordDatum[] {
       if (last.segmentIndex - first.segmentIndex > 1 || last.start - first.start > 20) continue;
       if (phraseTokens.some((token) => TOKEN_ARTIFACTS.has(token.word) || CONVERSATION_STOP.has(token.word) || CAPTION_CUES.has(token.word))) continue;
       if (!isSignificant(first.word) || !isSignificant(last.word)) continue;
+      const phraseWords = phraseTokens.map((token) => token.word);
+      if (new Set(phraseWords).size < phraseWords.length) continue;
+      if (length === 4 && phraseWords.some((word) => FR_STOP.has(word) || EN_STOP.has(word))) continue;
       const meaningful = phraseTokens.map((token) => token.word).filter(isSignificant);
       if (meaningful.length < 2 || new Set(meaningful).size < 2) continue;
       if (!meaningful.some((word) => !ISOLATED_GENERIC.has(word))) continue;
@@ -160,7 +163,7 @@ function dedupeConcepts(concepts: Array<{ word: string; relevance: number }>) {
     .sort((a, b) => b.relevance - a.relevance)
     .filter((concept) => concept.word.includes(" ") || !ISOLATED_GENERIC.has(concept.word))
     .filter((concept) => {
-      const key = normalizedConceptTokens(concept.word).join(" ");
+      const key = normalizedConceptTokens(concept.word).join("").replace(/-/g, "");
       if (seen.has(key)) return false;
       seen.add(key); return true;
     });

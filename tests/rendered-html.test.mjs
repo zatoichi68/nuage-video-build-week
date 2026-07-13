@@ -37,6 +37,8 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(page, /unigramQuota/);
   assert.match(page, /phraseQuota/);
   assert.match(page, /completeConcepts/);
+  assert.match(page, /new Set\(phraseWords\)\.size/);
+  assert.match(page, /join\(""\)\.replace/);
   assert.match(page, /for \(const length of \[2, 3, 4\]\)/);
   assert.match(page, /segmentIndex > 1/);
   assert.match(page, /dedupeConcepts/);
@@ -66,6 +68,10 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(aiRoute, /4 à 7 axes thématiques/);
   assert.match(aiRoute, /Aucun axe ne doit occuper plus de 35 %/);
   assert.match(aiRoute, /aucun axe majeur de la vidéo ne doit être absent/);
+  assert.match(aiRoute, /"conceptIds"/);
+  assert.match(aiRoute, /validatedAxes/);
+  assert.match(aiRoute, /axesAreValid/);
+  assert.match(aiRoute, /largestAxis/);
   assert.match(aiRoute, /65 % de concepts concrets et spécifiques/);
   assert.match(aiRoute, /Pénalise fortement les mots abstraits ou génériques isolés/);
   assert.match(aiRoute, /La fréquence seule ne suffit pas/);
