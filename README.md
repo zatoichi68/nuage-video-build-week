@@ -39,3 +39,7 @@ npm run build
 ```
 
 Le projet est une application [vinext](https://github.com/cloudflare/vinext) déployable avec OpenAI Sites. Les clés ne sont jamais exposées au navigateur.
+
+## Licence
+
+MIT — voir [LICENSE](./LICENSE).
