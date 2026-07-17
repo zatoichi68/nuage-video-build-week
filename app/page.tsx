@@ -578,7 +578,7 @@ export default function Home() {
         <section className="pro-modal" role="dialog" aria-modal="true" aria-labelledby="pro-title">
           <button className="modal-close" onClick={() => setProDialogOpen(false)} aria-label={t.cancel}>×</button>
           <span className="pro-kicker">NUAGE PRO ◆</span><h2 id="pro-title">{t.proTitle}</h2><p>{t.proDescription}</p>
-          <form onSubmit={unlockPro}><label htmlFor="pro-password">{t.password}</label><input id="pro-password" type="password" value={proPasswordInput} onChange={(event) => setProPasswordInput(event.target.value)} autoFocus required autoComplete="current-password" />
+          <form onSubmit={unlockPro}><input type="text" name="username" value="nuage-pro" readOnly autoComplete="username" hidden /><label htmlFor="pro-password">{t.password}</label><input id="pro-password" name="password" type="password" value={proPasswordInput} onChange={(event) => setProPasswordInput(event.target.value)} autoFocus required autoComplete="current-password" />
             {proError && <p className="pro-error" role="alert">{proError}</p>}<div className="modal-actions"><button type="button" onClick={() => setProDialogOpen(false)}>{t.cancel}</button><button className="unlock" type="submit" disabled={proChecking}>{proChecking ? t.unlocking : t.unlock}</button></div>
           </form>
         </section>

@@ -92,9 +92,9 @@ ${transcript}`;
         body: JSON.stringify({
           model: selectedModel,
           messages: [{ role: "user", content: prompt }],
-          temperature: 0.15,
-          max_tokens: isPro ? 1600 : 1200,
-          ...(isPro ? { reasoning_effort: "medium", response_format: { type: "json_object" } } : { reasoning: { enabled: false } }),
+          ...(isPro
+            ? { reasoning_effort: "low", response_format: { type: "json_object" }, max_completion_tokens: 3200 }
+            : { temperature: 0.15, max_tokens: 1200, reasoning: { enabled: false } }),
         }),
       });
       if (!response.ok) {

@@ -64,9 +64,18 @@ export async function POST(request: NextRequest) {
         "http-referer": "https://nuage-video.estebanriu.chatgpt.site",
         "x-title": "Nuage vidéo",
       },
-      body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], temperature: 0.2, max_tokens: 900, ...(isPro ? { reasoning_effort: "medium", response_format: { type: "json_object" } } : { reasoning: { enabled: false } }) }),
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: prompt }],
+        ...(isPro
+          ? { reasoning_effort: "low", response_format: { type: "json_object" }, max_completion_tokens: 2400 }
+          : { temperature: 0.2, max_tokens: 900, reasoning: { enabled: false } }),
+      }),
     });
-    if (!response.ok) return NextResponse.json({ code: "AI_UNAVAILABLE" }, { status: 502 });
+    if (!response.ok) {
+      const failure = await response.json().catch(() => null) as { error?: { code?: string; type?: string } } | null;
+      return NextResponse.json({ code: "AI_UNAVAILABLE", providerStatus: response.status, providerCode: failure?.error?.code ?? failure?.error?.type ?? "unknown" }, { status: 502 });
+    }
     const result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
     const summary = parseSummary(result.choices?.[0]?.message?.content ?? "");
     if (summary.length < 3) return NextResponse.json({ code: "INVALID_RESULT" }, { status: 502 });

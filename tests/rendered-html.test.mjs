@@ -63,6 +63,7 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(aiRoute, /gpt-5\.6/);
   assert.match(aiRoute, /OPENAI_API_KEY/);
   assert.match(aiRoute, /api\.openai\.com\/v1\/chat\/completions/);
+  assert.match(aiRoute, /max_completion_tokens: 3200/);
   assert.match(aiRoute, /hasValidProPassword/);
   assert.match(aiRoute, /sampleTranscript/);
   assert.doesNotMatch(aiRoute, /openrouter\/free/);
@@ -86,6 +87,7 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(summaryRoute, /gemma-4-26b-a4b-it:free/);
   assert.match(summaryRoute, /gpt-5\.6/);
   assert.match(summaryRoute, /OPENAI_API_KEY/);
+  assert.match(summaryRoute, /max_completion_tokens: 2400/);
   assert.match(summaryRoute, /hasValidProPassword/);
   assert.match(summaryRoute, /record\.sentence/);
   assert.match(page, /RÉSUMÉ IA/);
@@ -101,6 +103,8 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(evidenceRoute, /allowedTimestamps/);
   assert.match(evidenceRoute, /Math\.abs\(nearest - timestamp\) > 3/);
   assert.match(evidenceRoute, /N'invente jamais un timestamp/);
+  assert.match(evidenceRoute, /max_completion_tokens: 5000/);
+  assert.match(page, /autoComplete="username" hidden/);
   assert.match(page, /\/api\/pro-access/);
   assert.doesNotMatch(page, /zatoichi/);
   assert.match(proRoute, /INVALID_PASSWORD/);

@@ -72,9 +72,9 @@ ${sampleSegments(segments)}`;
       body: JSON.stringify({
         model: MODEL,
         messages: [{ role: "user", content: prompt }],
-        reasoning_effort: "high",
+        reasoning_effort: "medium",
         response_format: { type: "json_object" },
-        max_tokens: 2200,
+        max_completion_tokens: 5000,
       }),
     });
     if (!response.ok) return NextResponse.json({ code: "AI_UNAVAILABLE", detail: (await response.text()).slice(0, 240) }, { status: 502 });
