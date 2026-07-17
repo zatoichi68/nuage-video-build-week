@@ -107,6 +107,9 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(page, /bsMeter\.bsCount/);
   assert.match(page, /conceptExcerpts/);
   assert.match(page, /bsMeter\.bsWords\.map/);
+  assert.match(page, /attempt < 2/);
+  assert.match(page, /setBsRetrying\(true\)/);
+  assert.match(page, /Nouvelle tentative…/);
   assert.match(bsMeterRoute, /Math\.round\(\(bsCount \/ total\) \* 100\)/);
   assert.match(bsMeterRoute, /reasoning: \{ enabled: true \}/);
   assert.match(bsMeterRoute, /gpt-5\.6-luna/);
