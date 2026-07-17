@@ -7,7 +7,7 @@
 - **Baseline pré-concours** : `15fcbf7` — 2026-07-13
 - **Branche concours** : `openai-build-week`
 - **Début du travail concours** : 2026-07-17
-- **Modèles intégrés** : `gpt-5.6-luna` pour le nuage et le résumé; `gpt-5.6` (alias officiel de GPT‑5.6 Sol) pour la carte de preuves
+- **Modèles intégrés** : `gpt-5.6-luna` pour le nuage et le résumé; `gpt-5.6-terra` pour la carte de preuves
 - **Outil de développement** : Codex
 - **Session Codex** : `019f6ea5-ca64-7da2-af8f-01cd2e2354f6`
 

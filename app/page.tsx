@@ -34,8 +34,8 @@ const UI = {
     quote: "CITATION", quoteHint: "Survolez un horodatage pour lire l’extrait correspondant.", timestampAction: "afficher la citation et lire la vidéo",
     hoverHint: "Survolez un mot pour voir ses occurrences et naviguer dans la vidéo.", brief: "EN BREF", aiSummary: "RÉSUMÉ IA", localSummary: "RÉSUMÉ LOCAL",
     summaryA: "Le résumé,", summaryB: "sans détour.", privacy: "La transcription n’est envoyée au service IA qu’au moment de l’analyse.", footer: "Fait pour les curieux pressés.", home: "Nuage — accueil",
-    standard: "Standard", pro: "Pro", proTitle: "Déverrouiller Nuage Pro", proDescription: "GPT‑5.6 Luna sélectionne les concepts et résume rapidement; GPT‑5.6 Sol construit la carte de preuves reliée aux passages exacts.",
-    password: "Mot de passe", unlock: "Déverrouiller", unlocking: "Vérification…", cancel: "Annuler", invalidPassword: "Mot de passe incorrect.", proUnavailable: "Le mode Pro est temporairement indisponible.", proActive: "GPT‑5.6 Luna + Sol",
+    standard: "Standard", pro: "Pro", proTitle: "Déverrouiller Nuage Pro", proDescription: "GPT‑5.6 Luna sélectionne les concepts et résume rapidement; GPT‑5.6 Terra construit la carte de preuves reliée aux passages exacts.",
+    password: "Mot de passe", unlock: "Déverrouiller", unlocking: "Vérification…", cancel: "Annuler", invalidPassword: "Mot de passe incorrect.", proUnavailable: "Le mode Pro est temporairement indisponible.", proActive: "GPT‑5.6 Luna + Terra",
     evidence: "CARTE DE PREUVES", evidenceIntro: "Les idées importantes, reliées à leur source.", openQuestions: "QUESTIONS À CREUSER", jumpEvidence: "lire le passage source",
   },
   en: {
@@ -48,8 +48,8 @@ const UI = {
     quote: "QUOTE", quoteHint: "Hover over a timestamp to read the corresponding excerpt.", timestampAction: "show quote and play video",
     hoverHint: "Hover over a word to view occurrences and navigate through the video.", brief: "IN BRIEF", aiSummary: "AI SUMMARY", localSummary: "LOCAL SUMMARY",
     summaryA: "The summary,", summaryB: "straight to the point.", privacy: "The transcript is sent to the AI service only when you run an analysis.", footer: "Made for curious people in a hurry.", home: "Nuage — home",
-    standard: "Standard", pro: "Pro", proTitle: "Unlock Nuage Pro", proDescription: "GPT‑5.6 Luna selects concepts and summarizes quickly; GPT‑5.6 Sol builds the evidence map linked to exact passages.",
-    password: "Password", unlock: "Unlock", unlocking: "Checking…", cancel: "Cancel", invalidPassword: "Incorrect password.", proUnavailable: "Pro mode is temporarily unavailable.", proActive: "GPT‑5.6 Luna + Sol",
+    standard: "Standard", pro: "Pro", proTitle: "Unlock Nuage Pro", proDescription: "GPT‑5.6 Luna selects concepts and summarizes quickly; GPT‑5.6 Terra builds the evidence map linked to exact passages.",
+    password: "Password", unlock: "Unlock", unlocking: "Checking…", cancel: "Cancel", invalidPassword: "Incorrect password.", proUnavailable: "Pro mode is temporarily unavailable.", proActive: "GPT‑5.6 Luna + Terra",
     evidence: "EVIDENCE MAP", evidenceIntro: "The important ideas, linked back to their source.", openQuestions: "OPEN QUESTIONS", jumpEvidence: "play source passage",
   },
 } as const;

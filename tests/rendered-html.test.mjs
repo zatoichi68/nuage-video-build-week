@@ -98,7 +98,7 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(page, /CARTE DE PREUVES/);
   assert.match(page, /\/api\/evidence-map/);
   assert.match(page, /evidenceMap\.claims/);
-  assert.match(evidenceRoute, /gpt-5\.6/);
+  assert.match(evidenceRoute, /gpt-5\.6-terra/);
   assert.doesNotMatch(evidenceRoute, /gpt-5\.6-luna/);
   assert.match(evidenceRoute, /OPENAI_API_KEY/);
   assert.match(evidenceRoute, /allowedTimestamps/);

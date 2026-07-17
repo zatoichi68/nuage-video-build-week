@@ -37,11 +37,11 @@ Nuage Pro adds an evidence map powered by GPT-5.6. It identifies four to six imp
 
 The application runs as a TypeScript and React site on the vinext Cloudflare-compatible runtime. Server routes retrieve public YouTube transcripts and keep API credentials out of the browser. Local text processing creates fallback concepts and summaries so the product remains useful if an AI provider is unavailable.
 
-For Pro analysis, the server uses `gpt-5.6-luna` with low reasoning effort for concept selection and summarization, while the evidence route uses the `gpt-5.6` Sol alias. That route gives GPT-5.6 timestamped transcript segments and requests structured JSON. The server does not trust timestamps blindly: every returned value must resolve to a timestamp supplied in the source transcript within a three-second tolerance, or the claim is rejected.
+For Pro analysis, the server uses `gpt-5.6-luna` with low reasoning effort for concept selection and summarization, while the evidence route uses `gpt-5.6-terra`. That route gives GPT-5.6 timestamped transcript segments and requests structured JSON. The server does not trust timestamps blindly: every returned value must resolve to a timestamp supplied in the source transcript within a three-second tolerance, or the claim is rejected.
 
 ## How we used GPT-5.6
 
-GPT-5.6 is central to the Pro experience rather than a decorative chatbot. Luna handles the two latency-sensitive tasks, while Sol performs the deeper evidence-grounding step:
+GPT-5.6 is central to the Pro experience rather than a decorative chatbot. Luna handles the two latency-sensitive tasks, while Terra performs the deeper evidence-grounding step:
 
 1. It identifies the thematic axes and ranks specific concepts across them.
 2. It writes a concise, non-redundant summary.
@@ -119,7 +119,7 @@ Record in English. Use a public-captioned video that produces a clear evidence m
 **Screen:** Scroll through the summary into the dark Evidence Map section. Click two evidence timestamps and show the open questions.
 
 **Voiceover:**  
-“GPT-5.6 powers the Pro workflow. Luna quickly selects concepts across the video's thematic structure and writes the concise summary, while Sol creates this evidence map. Each claim includes what the source passage supports and a timestamp. The server validates every generated timestamp against the transcript before the claim can appear. Sol also identifies open questions for further verification.”
+“GPT-5.6 powers the Pro workflow. Luna quickly selects concepts across the video's thematic structure and writes the concise summary, while Terra creates this evidence map. Each claim includes what the source passage supports and a timestamp. The server validates every generated timestamp against the transcript before the claim can appear. Terra also identifies open questions for further verification.”
 
 ## 1:38–2:12 — Codex workflow
 

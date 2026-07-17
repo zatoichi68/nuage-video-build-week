@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hasValidProPassword } from "../../lib/pro-access";
 
-const MODEL = "gpt-5.6";
+const MODEL = "gpt-5.6-terra";
 type Segment = { text: string; start: number; duration?: number };
 type Claim = { claim: string; timestamp: number; evidence: string };
 
