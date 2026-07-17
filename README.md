@@ -2,11 +2,11 @@
 
 Nuage transforme une longue vidéo YouTube en interface de lecture rapide : nuage de concepts, résumé, citations et navigation par timestamp.
 
-La branche `openai-build-week` ajoute **Nuage Pro avec GPT‑5.6**. Le modèle ne se contente pas de résumer : il sélectionne les concepts structurants et génère une carte de preuves où chaque affirmation est reliée à un passage horodaté de la transcription.
+La branche `openai-build-week` ajoute **Nuage Pro avec GPT‑5.6**. Luna sélectionne les concepts structurants et rédige le résumé avec un raisonnement léger; Sol génère la carte de preuves où chaque affirmation est reliée à un passage horodaté de la transcription.
 
 ## Nouveautés Build Week
 
-- GPT‑5.6 (`gpt-5.6`) via l’API OpenAI pour toutes les analyses Pro ;
+- GPT‑5.6 Luna (`gpt-5.6-luna`) pour le nuage et le résumé, et GPT‑5.6 Sol (`gpt-5.6`) pour la carte de preuves ;
 - carte de 4 à 6 affirmations vérifiables avec timestamp et preuve source ;
 - lecteur vidéo intégré qui saute au passage associé ;
 - questions ouvertes pour guider la vérification ou l’étude ;
@@ -27,7 +27,7 @@ npm run dev
 
 Variables serveur :
 
-- `OPENAI_API_KEY` : analyses GPT‑5.6 du mode Pro ;
+- `OPENAI_API_KEY` : analyses GPT‑5.6 Luna et Sol du mode Pro ;
 - `OPENROUTER_API_KEY` : analyse Standard existante ;
 - `PRO_ACCESS_PASSWORD` : mot de passe du mode Pro.
 

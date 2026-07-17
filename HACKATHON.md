@@ -7,7 +7,7 @@
 - **Baseline pré-concours** : `15fcbf7` — 2026-07-13
 - **Branche concours** : `openai-build-week`
 - **Début du travail concours** : 2026-07-17
-- **Modèle intégré** : `gpt-5.6` (alias officiel de GPT‑5.6 Sol)
+- **Modèles intégrés** : `gpt-5.6-luna` pour le nuage et le résumé; `gpt-5.6` (alias officiel de GPT‑5.6 Sol) pour la carte de preuves
 - **Outil de développement** : Codex
 - **Session Codex** : `019f6ea5-ca64-7da2-af8f-01cd2e2354f6`
 
@@ -17,7 +17,7 @@ Nuage acceptait une URL YouTube, récupérait sa transcription, construisait un 
 
 ## Ce qui est nouveau
 
-1. Le mode Pro appelle directement l’API OpenAI avec GPT‑5.6 pour la sélection des concepts et le résumé.
+1. Le mode Pro appelle directement l’API OpenAI avec GPT‑5.6 Luna, en raisonnement léger, pour la sélection des concepts et le résumé.
 2. Une nouvelle route `/api/evidence-map` transforme les segments horodatés en affirmations vérifiables.
 3. Les timestamps générés sont rapprochés de segments sources réels et rejetés s’ils sont à plus de trois secondes d’un timestamp fourni.
 4. Une nouvelle surface “Carte de preuves” affiche les affirmations, leur justification, les questions ouvertes et un lecteur qui saute au passage exact.
@@ -27,7 +27,7 @@ Nuage acceptait une URL YouTube, récupérait sa transcription, construisait un 
 
 1. Ouvrir Nuage et sélectionner **Pro**.
 2. Coller une longue vidéo YouTube disposant de sous-titres publics.
-3. Montrer le nuage de concepts et le résumé GPT‑5.6.
+3. Montrer le nuage de concepts et le résumé GPT‑5.6 Luna.
 4. Descendre à la **Carte de preuves**.
 5. Cliquer sur deux timestamps pour montrer que le lecteur ouvre les passages sources.
 6. Montrer brièvement ce document et l’historique Git à partir de `15fcbf7`.

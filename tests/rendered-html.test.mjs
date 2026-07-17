@@ -60,7 +60,7 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(route, /videoIdFromUrl/);
   assert.match(aiRoute, /OPENROUTER_API_KEY/);
   assert.match(aiRoute, /google\/gemma-4-26b-a4b-it:free/);
-  assert.match(aiRoute, /gpt-5\.6/);
+  assert.match(aiRoute, /gpt-5\.6-luna/);
   assert.match(aiRoute, /OPENAI_API_KEY/);
   assert.match(aiRoute, /api\.openai\.com\/v1\/chat\/completions/);
   assert.match(aiRoute, /max_completion_tokens: 3200/);
@@ -85,7 +85,7 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(aiRoute, /AI_UNAVAILABLE/);
   assert.match(summaryRoute, /OPENROUTER_API_KEY/);
   assert.match(summaryRoute, /gemma-4-26b-a4b-it:free/);
-  assert.match(summaryRoute, /gpt-5\.6/);
+  assert.match(summaryRoute, /gpt-5\.6-luna/);
   assert.match(summaryRoute, /OPENAI_API_KEY/);
   assert.match(summaryRoute, /max_completion_tokens: 2400/);
   assert.match(summaryRoute, /hasValidProPassword/);
@@ -99,6 +99,7 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(page, /\/api\/evidence-map/);
   assert.match(page, /evidenceMap\.claims/);
   assert.match(evidenceRoute, /gpt-5\.6/);
+  assert.doesNotMatch(evidenceRoute, /gpt-5\.6-luna/);
   assert.match(evidenceRoute, /OPENAI_API_KEY/);
   assert.match(evidenceRoute, /allowedTimestamps/);
   assert.match(evidenceRoute, /Math\.abs\(nearest - timestamp\) > 3/);

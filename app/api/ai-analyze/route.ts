@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { hasValidProPassword } from "../../lib/pro-access";
 
 const STANDARD_MODEL = "google/gemma-4-26b-a4b-it:free";
-const PRO_MODEL = "gpt-5.6";
+const PRO_MODEL = "gpt-5.6-luna";
 
 type Candidate = { word: string; count: number };
 
