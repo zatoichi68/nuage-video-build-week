@@ -3,20 +3,30 @@ import { hasValidProPassword } from "../../lib/pro-access";
 
 const STANDARD_MODEL = "google/gemma-4-26b-a4b-it:free";
 const PRO_MODEL = "gpt-5.6-luna";
+const BS_THRESHOLD = 40;
+
+type InputConcept = { word: string; excerpts: string[] };
 
 function parseJson(content: string) {
   const cleaned = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   return JSON.parse(cleaned) as { assessments?: unknown };
 }
 
-function sampleTranscript(value: string, maxLength = 100_000) {
-  if (value.length <= maxLength) return value;
-  const windows = 10;
-  const windowLength = Math.floor(maxLength / windows);
-  return Array.from({ length: windows }, (_, index) => {
-    const start = Math.floor(index * (value.length - windowLength) / (windows - 1));
-    return value.slice(start, start + windowLength);
-  }).join("\n[…]\n");
+function parseConcepts(value: unknown): InputConcept[] {
+  if (!Array.isArray(value)) return [];
+  const concepts = new Map<string, InputConcept>();
+  for (const item of value) {
+    const word = typeof item === "string"
+      ? item.trim()
+      : item && typeof item === "object" && "word" in item && typeof item.word === "string" ? item.word.trim() : "";
+    if (!word || concepts.has(word)) continue;
+    const excerpts = item && typeof item === "object" && "excerpts" in item && Array.isArray(item.excerpts)
+      ? item.excerpts.filter((excerpt): excerpt is string => typeof excerpt === "string").map((excerpt) => excerpt.replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 4)
+      : [];
+    concepts.set(word, { word, excerpts });
+    if (concepts.size >= 45) break;
+  }
+  return [...concepts.values()];
 }
 
 export async function POST(request: NextRequest) {
@@ -27,29 +37,29 @@ export async function POST(request: NextRequest) {
   const isPro = body.tier === "pro";
   if (isPro && !hasValidProPassword(body.password)) return NextResponse.json({ code: "PRO_UNAUTHORIZED" }, { status: 401 });
 
-  const transcript = typeof body.transcript === "string" ? sampleTranscript(body.transcript) : "";
-  const concepts = Array.isArray(body.concepts)
-    ? [...new Set(body.concepts.filter((concept): concept is string => typeof concept === "string").map((concept) => concept.trim()).filter(Boolean))].slice(0, 45)
-    : [];
-  if (!transcript || concepts.length === 0) return NextResponse.json({ code: "INVALID_REQUEST" }, { status: 400 });
+  const concepts = parseConcepts(body.concepts);
+  if (concepts.length === 0 || concepts.some((concept) => concept.excerpts.length === 0)) return NextResponse.json({ code: "INVALID_REQUEST" }, { status: 400 });
 
   const model = isPro ? PRO_MODEL : STANDARD_MODEL;
   const apiKey = isPro ? process.env.OPENAI_API_KEY : process.env.OPENROUTER_API_KEY;
   if (!apiKey) return NextResponse.json({ code: "AI_NOT_CONFIGURED" }, { status: 503 });
 
-  const prompt = `Évalue le niveau de bullshit d'une transcription en ${String(body.language || "français ou anglais")}.
-Pour ce produit, chaque concept du nuage compte comme une affirmation. Évalue exactement chaque concept dans le contexte de la transcription.
+  const prompt = `Évalue le niveau de bullshit de passages d'une transcription en ${String(body.language || "français ou anglais")}.
+Pour ce produit, chaque concept du nuage compte comme une affirmation, mais tu dois juger les affirmations exprimées dans les extraits associés au concept, jamais le mot isolé.
 
-Marque isBs=true seulement si le propos associé au concept est principalement invérifiable, trompeur, pseudo-scientifique, exagéré, contradictoire avec la transcription, ou présenté avec une certitude sans appui. Une opinion clairement présentée comme telle, un nom propre, un sujet descriptif ou une affirmation étayée ne sont pas automatiquement du bullshit. En cas de doute, choisis false.
+Attribue un score bsScore de 0 à 100 selon cette grille:
+- 0–19: description factuelle, citation attribuée ou propos appuyé dans les extraits;
+- 20–39: opinion clairement présentée comme telle ou propos prudent;
+- 40–59: spéculation, insinuation, généralisation ou causalité affirmée avec peu d'appui;
+- 60–79: propos fortement exagéré, trompeur, contradictoire ou certitude sans preuve;
+- 80–100: fabrication manifeste, pseudo-science ou affirmation extraordinaire sans aucun appui.
+Ne vérifie pas la popularité de l'opinion: évalue sa précision, sa vérifiabilité et le niveau d'appui visible dans les extraits. Un nom propre n'est pas un motif pour mettre 0; juge ce qui est dit à son sujet.
 
-Retourne uniquement un JSON {"assessments":[{"word":"concept exact","isBs":true|false}]}.
+Retourne uniquement un JSON {"assessments":[{"word":"concept exact","bsScore":0,"reason":"raison brève"}]}.
 Retourne une entrée pour chacun des ${concepts.length} concepts, sans modifier leur libellé et sans en ajouter.
 
-Concepts:
-${concepts.map((concept, index) => `${index}|${concept}`).join("\n")}
-
-Transcription:
-${transcript}`;
+Concepts et extraits:
+${concepts.map((concept, index) => `${index}|${concept.word}\n${concept.excerpts.map((excerpt) => `- ${excerpt}`).join("\n")}`).join("\n\n")}`;
 
   try {
     const response = await fetch(isPro ? "https://api.openai.com/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions", {
@@ -76,20 +86,22 @@ ${transcript}`;
     const parsed = parseJson(result.choices?.[0]?.message?.content ?? "");
     if (!Array.isArray(parsed.assessments)) return NextResponse.json({ code: "INVALID_RESULT" }, { status: 502 });
 
-    const allowed = new Set(concepts);
-    const assessments = new Map<string, boolean>();
+    const allowed = new Set(concepts.map((concept) => concept.word));
+    const assessments = new Map<string, { score: number; reason: string }>();
     for (const item of parsed.assessments) {
       if (!item || typeof item !== "object") continue;
       const word = "word" in item && typeof item.word === "string" ? item.word.trim() : "";
-      const isBs = "isBs" in item && typeof item.isBs === "boolean" ? item.isBs : null;
-      if (allowed.has(word) && isBs !== null) assessments.set(word, isBs);
+      const score = "bsScore" in item && typeof item.bsScore === "number" ? Math.max(0, Math.min(100, Math.round(item.bsScore))) : null;
+      const reason = "reason" in item && typeof item.reason === "string" ? item.reason.trim().slice(0, 240) : "";
+      if (allowed.has(word) && score !== null) assessments.set(word, { score, reason });
     }
     if (assessments.size !== concepts.length) return NextResponse.json({ code: "INVALID_RESULT" }, { status: 502 });
 
-    const bsWords = concepts.filter((concept) => assessments.get(concept));
+    const details = concepts.map((concept) => ({ word: concept.word, ...(assessments.get(concept.word) ?? { score: 0, reason: "" }) }));
+    const bsWords = details.filter((item) => item.score >= BS_THRESHOLD).map((item) => item.word);
     const total = concepts.length;
     const bsCount = bsWords.length;
-    return NextResponse.json({ bsCount, total, percentage: Math.round((bsCount / total) * 100), bsWords, model });
+    return NextResponse.json({ bsCount, total, percentage: Math.round((bsCount / total) * 100), bsWords, details, threshold: BS_THRESHOLD, model });
   } catch {
     return NextResponse.json({ code: "AI_UNAVAILABLE" }, { status: 502 });
   }

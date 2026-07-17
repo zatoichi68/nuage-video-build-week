@@ -20,7 +20,7 @@ type EvidenceMap = {
   questions: string[];
   model: string;
 };
-type BsMeter = { bsCount: number; total: number; percentage: number; bsWords: string[]; model: string };
+type BsMeter = { bsCount: number; total: number; percentage: number; bsWords: string[]; details: Array<{ word: string; score: number; reason: string }>; threshold: number; model: string };
 type UiLanguage = "fr" | "en";
 type AnalysisTier = "standard" | "pro";
 
@@ -37,7 +37,7 @@ const UI = {
     summaryA: "Le résumé,", summaryB: "sans détour.", privacy: "La transcription n’est envoyée au service IA qu’au moment de l’analyse.", footer: "Fait pour les curieux pressés.", home: "Nuage — accueil",
     standard: "Standard", pro: "Pro", proTitle: "Déverrouiller Nuage Pro", proDescription: "GPT‑5.6 Luna sélectionne les concepts et résume rapidement; GPT‑5.6 Terra construit la carte de preuves reliée aux passages exacts.",
     password: "Mot de passe", unlock: "Déverrouiller", unlocking: "Vérification…", cancel: "Annuler", invalidPassword: "Mot de passe incorrect.", proUnavailable: "Le mode Pro est temporairement indisponible.", proActive: "GPT‑5.6 Luna + Terra",
-    bsMeter: "BS METER", bsFormula: "BS ÷ affirmations × 100", bsEstimate: "Estimation IA", bsUnavailable: "Score indisponible", bsLow: "Faible", bsMedium: "Modéré", bsHigh: "Élevé", claimsUnit: "affirmations",
+    bsMeter: "BS METER", bsFormula: "BS ÷ affirmations × 100", bsEstimate: "Estimation IA", bsUnavailable: "Score indisponible", bsLow: "Faible", bsMedium: "Modéré", bsHigh: "Élevé", claimsUnit: "affirmations", bsDetected: "Concepts classés BS", bsNone: "Aucun concept au-dessus du seuil",
     evidence: "CARTE DE PREUVES", evidenceIntro: "Les idées importantes, reliées à leur source.", openQuestions: "QUESTIONS À CREUSER", jumpEvidence: "lire le passage source",
   },
   en: {
@@ -52,7 +52,7 @@ const UI = {
     summaryA: "The summary,", summaryB: "straight to the point.", privacy: "The transcript is sent to the AI service only when you run an analysis.", footer: "Made for curious people in a hurry.", home: "Nuage — home",
     standard: "Standard", pro: "Pro", proTitle: "Unlock Nuage Pro", proDescription: "GPT‑5.6 Luna selects concepts and summarizes quickly; GPT‑5.6 Terra builds the evidence map linked to exact passages.",
     password: "Password", unlock: "Unlock", unlocking: "Checking…", cancel: "Cancel", invalidPassword: "Incorrect password.", proUnavailable: "Pro mode is temporarily unavailable.", proActive: "GPT‑5.6 Luna + Terra",
-    bsMeter: "BS METER", bsFormula: "BS ÷ claims × 100", bsEstimate: "AI estimate", bsUnavailable: "Score unavailable", bsLow: "Low", bsMedium: "Moderate", bsHigh: "High", claimsUnit: "claims",
+    bsMeter: "BS METER", bsFormula: "BS ÷ claims × 100", bsEstimate: "AI estimate", bsUnavailable: "Score unavailable", bsLow: "Low", bsMedium: "Moderate", bsHigh: "High", claimsUnit: "claims", bsDetected: "Concepts classified as BS", bsNone: "No concept above the threshold",
     evidence: "EVIDENCE MAP", evidenceIntro: "The important ideas, linked back to their source.", openQuestions: "OPEN QUESTIONS", jumpEvidence: "play source passage",
   },
 } as const;
@@ -251,6 +251,21 @@ function transcriptQuote(segments: Segment[], time: number, word: string) {
   const start = Math.max(0, Math.min(match >= 0 ? match - 95 : 0, text.length - 220));
   const excerpt = text.slice(start, start + 220).trim();
   return `${start > 0 ? "…" : ""}${excerpt}${start + 220 < text.length ? "…" : ""}`;
+}
+
+function conceptExcerpts(segments: Segment[], word: string) {
+  const tokens = word.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const matches = segments.flatMap((segment, index) => {
+    const text = segment.text.toLocaleLowerCase();
+    return tokens.every((token) => text.includes(token)) ? [index] : [];
+  });
+  if (!matches.length) return [];
+  const positions = [...new Set([0, Math.floor((matches.length - 1) / 3), Math.floor((matches.length - 1) * 2 / 3), matches.length - 1])];
+  return positions.map((position) => {
+    const index = matches[position];
+    const context = segments.slice(Math.max(0, index - 1), Math.min(segments.length, index + 2)).map((segment) => segment.text).join(" ").replace(/\s+/g, " ").trim();
+    return `[${formatTime(segments[index].start)}] ${context.slice(0, 700)}`;
+  }).filter(Boolean);
 }
 
 function clientVideoId(input: string) {
@@ -487,10 +502,11 @@ export default function Home() {
         const map = await evidenceResponse.json() as EvidenceMap;
         if (map.claims.length >= 4) setEvidenceMap(map);
       }
-      const bsResponse = await fetch("/api/bs-meter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, concepts: selectedConcepts.map(({ word }) => word), language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }) });
+      const bsConcepts = selectedConcepts.map(({ word }) => ({ word, excerpts: conceptExcerpts(result.segments, word) })).filter((concept) => concept.excerpts.length > 0);
+      const bsResponse = await fetch("/api/bs-meter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ concepts: bsConcepts, language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }) });
       if (bsResponse.ok) {
         const meter = await bsResponse.json() as BsMeter;
-        if (meter.total === selectedConcepts.length && meter.percentage >= 0 && meter.percentage <= 100) setBsMeter(meter);
+        if (meter.total === bsConcepts.length && meter.percentage >= 0 && meter.percentage <= 100) setBsMeter(meter);
       }
     } catch { /* The local analysis remains available. */ }
     setData(result);
@@ -574,6 +590,7 @@ export default function Home() {
                 <span style={{ width: `${bsMeter?.percentage ?? 0}%` }} />
               </div>
               <div className="bs-meter-counts"><b>{bsMeter ? `${bsMeter.bsCount} BS` : "—"}</b><span>/</span><b>{bsMeter ? `${bsMeter.total} ${t.claimsUnit}` : t.bsUnavailable}</b></div>
+              {bsMeter && <div className="bs-meter-findings"><span>{bsMeter.bsWords.length ? t.bsDetected : t.bsNone}</span>{bsMeter.bsWords.length > 0 && <div>{bsMeter.bsWords.map((word) => <b key={word}>{word}</b>)}</div>}</div>}
             </div>
           </section>
 

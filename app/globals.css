@@ -79,6 +79,10 @@ h1 em,.summary-grid h2 em { font-family:Georgia,serif; font-weight:400; }
 .bs-meter-track span { display:block; height:100%; min-width:0; background:var(--orange); transition:width .6s ease; }
 .bs-meter-counts { display:flex; justify-content:space-between; gap:14px; font:800 11px var(--font-geist-mono); letter-spacing:.08em; text-transform:uppercase; }
 .bs-meter-counts span { flex:1; border-bottom:1px dotted var(--line); }
+.bs-meter-findings { padding-top:18px; border-top:1px solid var(--line); }
+.bs-meter-findings>span { font:800 9px var(--font-geist-mono); letter-spacing:.12em; text-transform:uppercase; }
+.bs-meter-findings>div { display:flex; flex-wrap:wrap; gap:7px; margin-top:12px; }
+.bs-meter-findings b { padding:6px 9px; background:var(--ink); color:var(--paper); font:700 10px var(--font-geist-mono); }
 .summary-section { background:var(--cream); border-top:1px solid var(--line); padding:78px max(5vw,calc((100vw - 1440px)/2 + 5vw)) 96px; }
 .summary-grid { display:grid; grid-template-columns:.8fr 1.2fr; gap:10vw; margin-top:38px; }
 .summary-grid h2 { margin:0; font-size:clamp(42px,5vw,76px); line-height:.95; letter-spacing:-.05em; }

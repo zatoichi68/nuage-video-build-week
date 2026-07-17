@@ -105,10 +105,15 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(page, /\/api\/bs-meter/);
   assert.match(page, /BS METER/);
   assert.match(page, /bsMeter\.bsCount/);
+  assert.match(page, /conceptExcerpts/);
+  assert.match(page, /bsMeter\.bsWords\.map/);
   assert.match(bsMeterRoute, /Math\.round\(\(bsCount \/ total\) \* 100\)/);
   assert.match(bsMeterRoute, /reasoning: \{ enabled: true \}/);
   assert.match(bsMeterRoute, /gpt-5\.6-luna/);
   assert.match(bsMeterRoute, /assessments\.size !== concepts\.length/);
+  assert.match(bsMeterRoute, /const BS_THRESHOLD = 40/);
+  assert.match(bsMeterRoute, /bsScore/);
+  assert.match(bsMeterRoute, /concept\.excerpts/);
   assert.match(evidenceRoute, /gpt-5\.6-terra/);
   assert.doesNotMatch(evidenceRoute, /gpt-5\.6-luna/);
   assert.match(evidenceRoute, /OPENAI_API_KEY/);
