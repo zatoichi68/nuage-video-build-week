@@ -4,7 +4,7 @@
 
 - **Projet** : Nuage Video
 - **Track recommandé** : Apps for Your Life
-- **Baseline pré-concours** : `15fcbf7` — 2026-07-13
+- **Baseline pré-concours** : `2d461ce` — 2026-07-13
 - **Branche concours** : `openai-build-week`
 - **Début du travail concours** : 2026-07-17
 - **Modèles intégrés** : `gpt-5.6-luna` pour le nuage et le résumé; `gpt-5.6-terra` pour la carte de preuves
@@ -30,7 +30,7 @@ Nuage acceptait une URL YouTube, récupérait sa transcription, construisait un 
 3. Montrer le nuage de concepts et le résumé GPT‑5.6 Luna.
 4. Descendre à la **Carte de preuves**.
 5. Cliquer sur deux timestamps pour montrer que le lecteur ouvre les passages sources.
-6. Montrer brièvement ce document et l’historique Git à partir de `15fcbf7`.
+6. Montrer brièvement ce document et l’historique Git à partir de `2d461ce`.
 
 ## Checklist Devpost restante
 

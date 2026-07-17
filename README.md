@@ -13,7 +13,7 @@ La branche `openai-build-week` ajoute **Nuage Pro avec GPT‑5.6**. Luna sélect
 - validation serveur des timestamps retournés par le modèle ;
 - mode Standard avec reasoning Gemma activé et repli local préservé.
 
-Le point de départ antérieur au concours est le commit `15fcbf7` du 13 juillet 2026. Les changements réalisés avec Codex après ce commit sont documentés dans [HACKATHON.md](./HACKATHON.md).
+Le point de départ antérieur au concours est le commit `2d461ce` du 13 juillet 2026. Les changements réalisés avec Codex après ce commit sont documentés dans [HACKATHON.md](./HACKATHON.md).
 
 ## Démarrage local
 

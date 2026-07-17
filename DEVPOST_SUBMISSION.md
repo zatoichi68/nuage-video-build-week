@@ -51,7 +51,7 @@ The model's large context and reasoning capabilities allow Nuage to analyze the 
 
 ## How we used Codex
 
-Nuage existed before the submission period, so we used Codex to make a clearly isolated and documented Build Week extension. Starting from the pre-event baseline commit `15fcbf7`, Codex helped us:
+Nuage existed before the submission period, so we used Codex to make a clearly isolated and documented Build Week extension. Starting from the pre-event baseline commit `2d461ce`, Codex helped us:
 
 - choose an evidence-grounding feature based on real long-video navigation pain;
 - design the GPT-5.6 prompts and timestamp validation boundary;
@@ -85,7 +85,7 @@ Next we would add shareable evidence collections, transcript-side search, saved 
 
 ## Existing-project disclosure
 
-Nuage Video existed before OpenAI Build Week with transcript retrieval, a concept cloud, timestamp navigation, and AI summaries. The GPT-5.6 Pro integration, validated evidence map, source player, Build Week documentation, production fixes, and associated tests were implemented during the submission period beginning from commit `15fcbf7`.
+Nuage Video existed before OpenAI Build Week with transcript retrieval, a concept cloud, timestamp navigation, and AI summaries. The GPT-5.6 Pro integration, validated evidence map, source player, Build Week documentation, production fixes, and associated tests were implemented during the submission period beginning from commit `2d461ce`.
 
 ---
 
@@ -123,7 +123,7 @@ Record in English. Use a public-captioned video that produces a clear evidence m
 
 ## 1:38–2:12 — Codex workflow
 
-**Screen:** Briefly show the Codex task, `HACKATHON.md`, and the Git commits after `15fcbf7`.
+**Screen:** Briefly show the Codex task, `HACKATHON.md`, and the Git commits after `2d461ce`.
 
 **Voiceover:**  
 “Nuage existed before Build Week, so I used Codex to create a clearly documented extension from this dated baseline. Codex helped choose the evidence-grounding feature, design the prompts and validation boundary, implement the route and interface, add tests, and deploy it. When production returned 502 errors, I gave Codex the browser evidence. It traced the outdated completion parameter, checked the current API contract, fixed it, tested it, and redeployed the working version.”
