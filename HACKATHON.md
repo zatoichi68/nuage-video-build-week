@@ -9,6 +9,7 @@
 - **Début du travail concours** : 2026-07-17
 - **Modèle intégré** : `gpt-5.6` (alias officiel de GPT‑5.6 Sol)
 - **Outil de développement** : Codex
+- **Session Codex** : `019f6ea5-ca64-7da2-af8f-01cd2e2354f6`
 
 ## Ce qui existait avant
 
@@ -37,5 +38,5 @@ Nuage acceptait une URL YouTube, récupérait sa transcription, construisait un 
 - [ ] tester une vidéo réelle en Pro sur le site déployé ;
 - [ ] rendre le dépôt de candidature accessible aux juges ;
 - [ ] enregistrer une démo publique YouTube de moins de 3 minutes avec voix ;
-- [ ] ajouter le Session ID Codex à la page `/feedback` ;
+- [ ] envoyer le Session ID Codex ci-dessus via la page `/feedback` ;
 - [ ] soumettre avant le 21 juillet 2026 à 17 h PDT.
