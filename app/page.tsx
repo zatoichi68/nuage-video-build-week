@@ -20,7 +20,7 @@ type EvidenceMap = {
   questions: string[];
   model: string;
 };
-type BsMeter = { bsCount: number; total: number; percentage: number; bsWords: string[]; details: Array<{ word: string; score: number; reason: string }>; threshold: number; model: string };
+type BsMeter = { bsCount: number; total: number; percentage: number; bsWords: string[]; details: Array<{ word: string; score: number }>; threshold: number; model: string };
 type UiLanguage = "fr" | "en";
 type AnalysisTier = "standard" | "pro";
 
@@ -37,7 +37,7 @@ const UI = {
     summaryA: "Le résumé,", summaryB: "sans détour.", privacy: "La transcription n’est envoyée au service IA qu’au moment de l’analyse.", footer: "Fait pour les curieux pressés.", home: "Nuage — accueil",
     standard: "Standard", pro: "Pro", proTitle: "Déverrouiller Nuage Pro", proDescription: "GPT‑5.6 Luna sélectionne les concepts et résume rapidement; GPT‑5.6 Terra construit la carte de preuves reliée aux passages exacts.",
     password: "Mot de passe", unlock: "Déverrouiller", unlocking: "Vérification…", cancel: "Annuler", invalidPassword: "Mot de passe incorrect.", proUnavailable: "Le mode Pro est temporairement indisponible.", proActive: "GPT‑5.6 Luna + Terra",
-    bsMeter: "BS METER", bsFormula: "BS ÷ affirmations × 100", bsEstimate: "Estimation IA", bsUnavailable: "Score indisponible", bsLow: "Faible", bsMedium: "Modéré", bsHigh: "Élevé", claimsUnit: "affirmations", bsDetected: "Concepts classés BS", bsNone: "Aucun concept au-dessus du seuil",
+    bsMeter: "BS METER", bsFormula: "BS ÷ affirmations × 100", bsEstimate: "Estimation IA", bsUnavailable: "Score indisponible", bsCalculating: "Calcul en cours…", bsLow: "Faible", bsMedium: "Modéré", bsHigh: "Élevé", claimsUnit: "affirmations", bsDetected: "Concepts classés BS", bsNone: "Aucun concept au-dessus du seuil",
     evidence: "CARTE DE PREUVES", evidenceIntro: "Les idées importantes, reliées à leur source.", openQuestions: "QUESTIONS À CREUSER", jumpEvidence: "lire le passage source",
   },
   en: {
@@ -52,7 +52,7 @@ const UI = {
     summaryA: "The summary,", summaryB: "straight to the point.", privacy: "The transcript is sent to the AI service only when you run an analysis.", footer: "Made for curious people in a hurry.", home: "Nuage — home",
     standard: "Standard", pro: "Pro", proTitle: "Unlock Nuage Pro", proDescription: "GPT‑5.6 Luna selects concepts and summarizes quickly; GPT‑5.6 Terra builds the evidence map linked to exact passages.",
     password: "Password", unlock: "Unlock", unlocking: "Checking…", cancel: "Cancel", invalidPassword: "Incorrect password.", proUnavailable: "Pro mode is temporarily unavailable.", proActive: "GPT‑5.6 Luna + Terra",
-    bsMeter: "BS METER", bsFormula: "BS ÷ claims × 100", bsEstimate: "AI estimate", bsUnavailable: "Score unavailable", bsLow: "Low", bsMedium: "Moderate", bsHigh: "High", claimsUnit: "claims", bsDetected: "Concepts classified as BS", bsNone: "No concept above the threshold",
+    bsMeter: "BS METER", bsFormula: "BS ÷ claims × 100", bsEstimate: "AI estimate", bsUnavailable: "Score unavailable", bsCalculating: "Calculating…", bsLow: "Low", bsMedium: "Moderate", bsHigh: "High", claimsUnit: "claims", bsDetected: "Concepts classified as BS", bsNone: "No concept above the threshold",
     evidence: "EVIDENCE MAP", evidenceIntro: "The important ideas, linked back to their source.", openQuestions: "OPEN QUESTIONS", jumpEvidence: "play source passage",
   },
 } as const;
@@ -260,11 +260,11 @@ function conceptExcerpts(segments: Segment[], word: string) {
     return tokens.every((token) => text.includes(token)) ? [index] : [];
   });
   if (!matches.length) return [];
-  const positions = [...new Set([0, Math.floor((matches.length - 1) / 3), Math.floor((matches.length - 1) * 2 / 3), matches.length - 1])];
+  const positions = [...new Set([0, Math.floor((matches.length - 1) / 2), matches.length - 1])];
   return positions.map((position) => {
     const index = matches[position];
     const context = segments.slice(Math.max(0, index - 1), Math.min(segments.length, index + 2)).map((segment) => segment.text).join(" ").replace(/\s+/g, " ").trim();
-    return `[${formatTime(segments[index].start)}] ${context.slice(0, 700)}`;
+    return `[${formatTime(segments[index].start)}] ${context.slice(0, 420)}`;
   }).filter(Boolean);
 }
 
@@ -409,6 +409,7 @@ export default function Home() {
   const [evidenceMap, setEvidenceMap] = useState<EvidenceMap | null>(null);
   const [evidencePlayAt, setEvidencePlayAt] = useState<number | null>(null);
   const [bsMeter, setBsMeter] = useState<BsMeter | null>(null);
+  const [bsPending, setBsPending] = useState(false);
   const t = UI[uiLanguage];
 
   useEffect(() => {
@@ -443,7 +444,7 @@ export default function Home() {
 
   const candidates = useMemo(() => data ? buildWords(data.segments, 180) : [], [data]);
   const words = useMemo(() => {
-    if (!aiConcepts) return candidates.slice(0, 45);
+    if (!aiConcepts) return candidates.slice(0, 30);
     const relevance = new Map(aiConcepts.map((item) => [item.word, item.relevance]));
     return candidates
       .filter((item) => relevance.has(item.word))
@@ -459,7 +460,7 @@ export default function Home() {
 
   async function analyze(event: FormEvent) {
     event.preventDefault();
-    setStatus("loading"); setError(""); setData(null); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setEvidenceMap(null); setEvidencePlayAt(null); setBsMeter(null); setSummarySource("local");
+    setStatus("loading"); setError(""); setData(null); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setEvidenceMap(null); setEvidencePlayAt(null); setBsMeter(null); setBsPending(false); setSummarySource("local");
     try {
       const response = await fetch("/api/analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
       const payload = await response.json() as AnalysisResponse | { code?: string; message?: string };
@@ -479,7 +480,7 @@ export default function Home() {
   async function finishAnalysis(result: AnalysisResponse) {
     const localCandidates = buildWords(result.segments, 180);
     const transcript = result.segments.map((segment) => segment.text).join(" ");
-    let selectedConcepts = localCandidates.slice(0, 45).map(({ word, count }) => ({ word, relevance: count }));
+    let selectedConcepts = localCandidates.slice(0, 30).map(({ word, count }) => ({ word, relevance: count }));
     try {
       const [conceptResponse, summaryResponse, evidenceResponse] = await Promise.all([
         fetch("/api/ai-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, candidates: localCandidates.map(({ word, count }) => ({ word, count })), language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }) }),
@@ -503,17 +504,20 @@ export default function Home() {
         if (map.claims.length >= 4) setEvidenceMap(map);
       }
       const bsConcepts = selectedConcepts.map(({ word }) => ({ word, excerpts: conceptExcerpts(result.segments, word) })).filter((concept) => concept.excerpts.length > 0);
-      const bsResponse = await fetch("/api/bs-meter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ concepts: bsConcepts, language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }) });
-      if (bsResponse.ok) {
-        const meter = await bsResponse.json() as BsMeter;
-        if (meter.total === bsConcepts.length && meter.percentage >= 0 && meter.percentage <= 100) setBsMeter(meter);
-      }
+      setData(result); setStatus("success"); setBsPending(true);
+      try {
+        const bsResponse = await fetch("/api/bs-meter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ concepts: bsConcepts, language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }), signal: AbortSignal.timeout(45_000) });
+        if (bsResponse.ok) {
+          const meter = await bsResponse.json() as BsMeter;
+          if (meter.total === bsConcepts.length && meter.percentage >= 0 && meter.percentage <= 100) setBsMeter(meter);
+        }
+      } finally { setBsPending(false); }
     } catch { /* The local analysis remains available. */ }
     setData(result);
     setStatus("success");
   }
 
-  function reset() { setUrl(""); setData(null); setError(""); setStatus("idle"); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setEvidenceMap(null); setEvidencePlayAt(null); setBsMeter(null); setSummarySource("local"); }
+  function reset() { setUrl(""); setData(null); setError(""); setStatus("idle"); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setEvidenceMap(null); setEvidencePlayAt(null); setBsMeter(null); setBsPending(false); setSummarySource("local"); }
   function wordKey(event: KeyboardEvent<HTMLButtonElement>, word: string) {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setPinned((current) => current === word ? null : word); }
     if (event.key === "Escape") setPinned(null);
@@ -582,7 +586,7 @@ export default function Home() {
           <section className="bs-meter-section" aria-labelledby="bs-meter-title">
             <div className="bs-meter-copy">
               <div className="eyebrow"><span>03</span> {t.bsMeter} · {t.bsEstimate}</div>
-              <h2 id="bs-meter-title"><strong>{bsMeter ? bsMeter.percentage : "—"}</strong>{bsMeter && <sup>%</sup>} <em>{bsLevel}</em></h2>
+              <h2 id="bs-meter-title"><strong>{bsMeter ? bsMeter.percentage : bsPending ? "…" : "—"}</strong>{bsMeter && <sup>%</sup>} <em>{bsPending ? t.bsCalculating : bsLevel}</em></h2>
               <p>{t.bsFormula}</p>
             </div>
             <div className="bs-meter-visual">

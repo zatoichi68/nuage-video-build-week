@@ -21,10 +21,10 @@ function parseConcepts(value: unknown): InputConcept[] {
       : item && typeof item === "object" && "word" in item && typeof item.word === "string" ? item.word.trim() : "";
     if (!word || concepts.has(word)) continue;
     const excerpts = item && typeof item === "object" && "excerpts" in item && Array.isArray(item.excerpts)
-      ? item.excerpts.filter((excerpt): excerpt is string => typeof excerpt === "string").map((excerpt) => excerpt.replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 4)
+      ? item.excerpts.filter((excerpt): excerpt is string => typeof excerpt === "string").map((excerpt) => excerpt.replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 3)
       : [];
     concepts.set(word, { word, excerpts });
-    if (concepts.size >= 45) break;
+    if (concepts.size >= 30) break;
   }
   return [...concepts.values()];
 }
@@ -55,7 +55,7 @@ Attribue un score bsScore de 0 à 100 selon cette grille:
 - 80–100: fabrication manifeste, pseudo-science ou affirmation extraordinaire sans aucun appui.
 Ne vérifie pas la popularité de l'opinion: évalue sa précision, sa vérifiabilité et le niveau d'appui visible dans les extraits. Un nom propre n'est pas un motif pour mettre 0; juge ce qui est dit à son sujet.
 
-Retourne uniquement un JSON {"assessments":[{"word":"concept exact","bsScore":0,"reason":"raison brève"}]}.
+Retourne uniquement un JSON {"assessments":[{"word":"concept exact","bsScore":0}]}.
 Retourne une entrée pour chacun des ${concepts.length} concepts, sans modifier leur libellé et sans en ajouter.
 
 Concepts et extraits:
@@ -87,17 +87,16 @@ ${concepts.map((concept, index) => `${index}|${concept.word}\n${concept.excerpts
     if (!Array.isArray(parsed.assessments)) return NextResponse.json({ code: "INVALID_RESULT" }, { status: 502 });
 
     const allowed = new Set(concepts.map((concept) => concept.word));
-    const assessments = new Map<string, { score: number; reason: string }>();
+    const assessments = new Map<string, number>();
     for (const item of parsed.assessments) {
       if (!item || typeof item !== "object") continue;
       const word = "word" in item && typeof item.word === "string" ? item.word.trim() : "";
       const score = "bsScore" in item && typeof item.bsScore === "number" ? Math.max(0, Math.min(100, Math.round(item.bsScore))) : null;
-      const reason = "reason" in item && typeof item.reason === "string" ? item.reason.trim().slice(0, 240) : "";
-      if (allowed.has(word) && score !== null) assessments.set(word, { score, reason });
+      if (allowed.has(word) && score !== null) assessments.set(word, score);
     }
     if (assessments.size !== concepts.length) return NextResponse.json({ code: "INVALID_RESULT" }, { status: 502 });
 
-    const details = concepts.map((concept) => ({ word: concept.word, ...(assessments.get(concept.word) ?? { score: 0, reason: "" }) }));
+    const details = concepts.map((concept) => ({ word: concept.word, score: assessments.get(concept.word) ?? 0 }));
     const bsWords = details.filter((item) => item.score >= BS_THRESHOLD).map((item) => item.word);
     const total = concepts.length;
     const bsCount = bsWords.length;
