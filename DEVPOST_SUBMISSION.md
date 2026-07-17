@@ -14,6 +14,9 @@ Apps for Your Life
 **Live demo**  
 https://nuage-video.estebanriu.chatgpt.site
 
+**Code repository**  
+https://github.com/zatoichi68/nuage-video-build-week
+
 **Codex Session ID**  
 `019f6ea5-ca64-7da2-af8f-01cd2e2354f6`
 
@@ -145,8 +148,8 @@ Record in English. Use a public-captioned video that produces a clear evidence m
 - [ ] Keep the final edit at or below 3:00.
 - [ ] Upload to YouTube as **Public**, not Unlisted.
 - [ ] Confirm the video has audible English narration or include an English translation in the submission.
-- [ ] Create or choose the code repository.
-- [ ] If public, add an intentional license before publishing.
+- [x] Publish the code repository at `https://github.com/zatoichi68/nuage-video-build-week`.
+- [x] Add the MIT license before publishing.
 - [ ] If private, share it with `testing@devpost.com` and `build-week-event@openai.com`.
 - [ ] Paste the primary Codex Session ID into `/feedback` and the Devpost form.
 - [ ] Confirm residence eligibility, especially the Quebec exclusion.

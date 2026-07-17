@@ -38,7 +38,7 @@ Nuage acceptait une URL YouTube, récupérait sa transcription, construisait un 
 - [x] tester une vidéo réelle en Pro sur le site déployé ;
 - [x] publier la version Build Week sur `https://nuage-video.estebanriu.chatgpt.site` ;
 - [x] vérifier qu’aucune clé API n’est suivie par Git ou présente dans l’historique ;
-- [ ] rendre le dépôt de candidature accessible aux juges ;
+- [x] rendre le dépôt public accessible aux juges : `https://github.com/zatoichi68/nuage-video-build-week` ;
 - [ ] enregistrer une démo publique YouTube de moins de 3 minutes avec voix ;
 - [ ] envoyer le Session ID Codex ci-dessus via la page `/feedback` ;
 - [ ] confirmer l’admissibilité du lieu de résidence (les résidents du Québec sont exclus) ;
