@@ -405,6 +405,7 @@ export default function Home() {
   const [aiConcepts, setAiConcepts] = useState<Array<{ word: string; relevance: number }> | null>(null);
   const [aiSummary, setAiSummary] = useState<string[] | null>(null);
   const [summarySource, setSummarySource] = useState<"ai" | "local">("local");
+  const [summaryReady, setSummaryReady] = useState(false);
   const [aiModel, setAiModel] = useState("");
   const [evidenceMap, setEvidenceMap] = useState<EvidenceMap | null>(null);
   const [evidencePlayAt, setEvidencePlayAt] = useState<number | null>(null);
@@ -461,7 +462,7 @@ export default function Home() {
 
   async function analyze(event: FormEvent) {
     event.preventDefault();
-    setStatus("loading"); setError(""); setData(null); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setEvidenceMap(null); setEvidencePlayAt(null); setBsMeter(null); setBsPending(false); setBsRetrying(false); setSummarySource("local");
+    setStatus("loading"); setError(""); setData(null); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setEvidenceMap(null); setEvidencePlayAt(null); setBsMeter(null); setBsPending(false); setBsRetrying(false); setSummaryReady(false); setSummarySource("local");
     try {
       const response = await fetch("/api/analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
       const payload = await response.json() as AnalysisResponse | { code?: string; message?: string };
@@ -482,48 +483,56 @@ export default function Home() {
     const localCandidates = buildWords(result.segments, 180);
     const transcript = result.segments.map((segment) => segment.text).join(" ");
     let selectedConcepts = localCandidates.slice(0, 30).map(({ word, count }) => ({ word, relevance: count }));
+
     try {
-      const [conceptResponse, summaryResponse, evidenceResponse] = await Promise.all([
-        fetch("/api/ai-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, candidates: localCandidates.map(({ word, count }) => ({ word, count })), language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }) }),
-        fetch("/api/ai-summary", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }) }),
-        analysisTier === "pro"
-          ? fetch("/api/evidence-map", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ segments: result.segments, language: result.language, password: proPassword }) })
-          : Promise.resolve(null),
-      ]);
+      const conceptResponse = await fetch("/api/ai-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, candidates: localCandidates.map(({ word, count }) => ({ word, count })), language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }) });
       if (conceptResponse.ok) {
         const enhanced = await conceptResponse.json() as { concepts: Array<{ word: string; relevance: number }>; model: string };
         selectedConcepts = completeConcepts(enhanced.concepts, localCandidates);
         setAiConcepts(selectedConcepts);
         setAiModel(enhanced.model);
       }
+    } catch { /* Display the local cloud when AI concept selection fails. */ }
+
+    setData(result);
+    setStatus("success");
+
+    const bsConcepts = selectedConcepts.map(({ word }) => ({ word, excerpts: conceptExcerpts(result.segments, word) })).filter((concept) => concept.excerpts.length > 0);
+    setBsPending(true); setBsRetrying(false);
+    try {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (attempt === 1) setBsRetrying(true);
+        try {
+          const bsResponse = await fetch("/api/bs-meter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ concepts: bsConcepts, language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }), signal: AbortSignal.timeout(45_000) });
+          if (bsResponse.ok) {
+            const meter = await bsResponse.json() as BsMeter;
+            if (meter.total === bsConcepts.length && meter.percentage >= 0 && meter.percentage <= 100) { setBsMeter(meter); break; }
+          } else if (bsResponse.status < 500) break;
+        } catch { /* Retry once after a network error or timeout. */ }
+      }
+    } finally { setBsPending(false); setBsRetrying(false); }
+
+    try {
+      const summaryResponse = await fetch("/api/ai-summary", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }) });
       if (summaryResponse.ok) {
         const enhancedSummary = await summaryResponse.json() as { summary: string[] };
         if (enhancedSummary.summary.length >= 3) { setAiSummary(enhancedSummary.summary); setSummarySource("ai"); }
       }
-      if (evidenceResponse?.ok) {
-        const map = await evidenceResponse.json() as EvidenceMap;
-        if (map.claims.length >= 4) setEvidenceMap(map);
-      }
-      const bsConcepts = selectedConcepts.map(({ word }) => ({ word, excerpts: conceptExcerpts(result.segments, word) })).filter((concept) => concept.excerpts.length > 0);
-      setData(result); setStatus("success"); setBsPending(true); setBsRetrying(false);
+    } catch { /* Display the local summary when the AI summary fails. */ }
+    finally { setSummaryReady(true); }
+
+    if (analysisTier === "pro") {
       try {
-        for (let attempt = 0; attempt < 2; attempt++) {
-          if (attempt === 1) setBsRetrying(true);
-          try {
-            const bsResponse = await fetch("/api/bs-meter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ concepts: bsConcepts, language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }), signal: AbortSignal.timeout(45_000) });
-            if (bsResponse.ok) {
-              const meter = await bsResponse.json() as BsMeter;
-              if (meter.total === bsConcepts.length && meter.percentage >= 0 && meter.percentage <= 100) { setBsMeter(meter); break; }
-            } else if (bsResponse.status < 500) break;
-          } catch { /* Retry once after a network error or timeout. */ }
+        const evidenceResponse = await fetch("/api/evidence-map", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ segments: result.segments, language: result.language, password: proPassword }) });
+        if (evidenceResponse.ok) {
+          const map = await evidenceResponse.json() as EvidenceMap;
+          if (map.claims.length >= 4) setEvidenceMap(map);
         }
-      } finally { setBsPending(false); setBsRetrying(false); }
-    } catch { /* The local analysis remains available. */ }
-    setData(result);
-    setStatus("success");
+      } catch { /* The completed analysis remains available. */ }
+    }
   }
 
-  function reset() { setUrl(""); setData(null); setError(""); setStatus("idle"); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setEvidenceMap(null); setEvidencePlayAt(null); setBsMeter(null); setBsPending(false); setBsRetrying(false); setSummarySource("local"); }
+  function reset() { setUrl(""); setData(null); setError(""); setStatus("idle"); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setEvidenceMap(null); setEvidencePlayAt(null); setBsMeter(null); setBsPending(false); setBsRetrying(false); setSummaryReady(false); setSummarySource("local"); }
   function wordKey(event: KeyboardEvent<HTMLButtonElement>, word: string) {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setPinned((current) => current === word ? null : word); }
     if (event.key === "Escape") setPinned(null);
@@ -604,10 +613,10 @@ export default function Home() {
             </div>
           </section>
 
-          <div className="summary-section">
+          {summaryReady && <div className="summary-section">
             <div className="eyebrow"><span>04</span> {t.brief} · {summarySource === "ai" ? t.aiSummary : t.localSummary}</div>
             <div className="summary-grid"><h2>{t.summaryA}<br /><em>{t.summaryB}</em></h2><div className="summary-copy">{summary.map((sentence, index) => <p key={index}>{sentence}</p>)}</div></div>
-          </div>
+          </div>}
 
           {evidenceMap && <section className="evidence-section">
             <div className="evidence-heading"><div><div className="eyebrow"><span>05</span> {t.evidence} · {evidenceMap.model}</div><h2>{evidenceMap.title}</h2></div><p>{t.evidenceIntro}<br /><strong>{evidenceMap.overview}</strong></p></div>

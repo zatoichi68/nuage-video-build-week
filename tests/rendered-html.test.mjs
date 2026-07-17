@@ -97,7 +97,10 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(page, /RÉSUMÉ IA/);
   assert.match(page, /navigator\.language/);
   assert.match(page, /language-switch/);
-  assert.match(page, /Promise\.all/);
+  assert.doesNotMatch(page, /Promise\.all/);
+  assert.ok(page.indexOf('fetch("/api/ai-analyze"') < page.indexOf('fetch("/api/bs-meter"'));
+  assert.ok(page.indexOf('fetch("/api/bs-meter"') < page.indexOf('fetch("/api/ai-summary"'));
+  assert.match(page, /summaryReady &&/);
   assert.match(page, /Nuage Pro/);
   assert.match(page, /CARTE DE PREUVES/);
   assert.match(page, /\/api\/evidence-map/);
