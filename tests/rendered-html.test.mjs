@@ -20,12 +20,13 @@ test("server-renders the Nuage application", async () => {
 });
 
 test("ships the analysis route and accessible interaction labels", async () => {
-  const [page, route, aiRoute, summaryRoute, evidenceRoute, proRoute, proAccess, transcriptLib] = await Promise.all([
+  const [page, route, aiRoute, summaryRoute, evidenceRoute, bsMeterRoute, proRoute, proAccess, transcriptLib] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/api/analyze/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/ai-analyze/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/ai-summary/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/evidence-map/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/bs-meter/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/pro-access/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/lib/pro-access.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/lib/youtube-transcript.ts", import.meta.url), "utf8"),
@@ -101,6 +102,13 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(page, /CARTE DE PREUVES/);
   assert.match(page, /\/api\/evidence-map/);
   assert.match(page, /evidenceMap\.claims/);
+  assert.match(page, /\/api\/bs-meter/);
+  assert.match(page, /BS METER/);
+  assert.match(page, /bsMeter\.bsCount/);
+  assert.match(bsMeterRoute, /Math\.round\(\(bsCount \/ total\) \* 100\)/);
+  assert.match(bsMeterRoute, /reasoning: \{ enabled: true \}/);
+  assert.match(bsMeterRoute, /gpt-5\.6-luna/);
+  assert.match(bsMeterRoute, /assessments\.size !== concepts\.length/);
   assert.match(evidenceRoute, /gpt-5\.6-terra/);
   assert.doesNotMatch(evidenceRoute, /gpt-5\.6-luna/);
   assert.match(evidenceRoute, /OPENAI_API_KEY/);

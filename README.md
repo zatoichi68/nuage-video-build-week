@@ -9,6 +9,7 @@ La branche `openai-build-week` ajoute **Nuage Pro avec GPT‑5.6**. Luna sélect
 - GPT‑5.6 Luna (`gpt-5.6-luna`) pour le nuage et le résumé, et GPT‑5.6 Terra (`gpt-5.6-terra`) pour la carte de preuves ;
 - carte de 4 à 6 affirmations vérifiables avec timestamp et preuve source ;
 - lecteur vidéo intégré qui saute au passage associé ;
+- BS Meter calculé sur chaque concept affiché : `BS / nombre d’affirmations × 100` ;
 - questions ouvertes pour guider la vérification ou l’étude ;
 - validation serveur des timestamps retournés par le modèle ;
 - mode Standard avec reasoning Gemma activé et repli local préservé.

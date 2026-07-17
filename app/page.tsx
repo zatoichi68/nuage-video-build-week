@@ -20,6 +20,7 @@ type EvidenceMap = {
   questions: string[];
   model: string;
 };
+type BsMeter = { bsCount: number; total: number; percentage: number; bsWords: string[]; model: string };
 type UiLanguage = "fr" | "en";
 type AnalysisTier = "standard" | "pro";
 
@@ -36,6 +37,7 @@ const UI = {
     summaryA: "Le résumé,", summaryB: "sans détour.", privacy: "La transcription n’est envoyée au service IA qu’au moment de l’analyse.", footer: "Fait pour les curieux pressés.", home: "Nuage — accueil",
     standard: "Standard", pro: "Pro", proTitle: "Déverrouiller Nuage Pro", proDescription: "GPT‑5.6 Luna sélectionne les concepts et résume rapidement; GPT‑5.6 Terra construit la carte de preuves reliée aux passages exacts.",
     password: "Mot de passe", unlock: "Déverrouiller", unlocking: "Vérification…", cancel: "Annuler", invalidPassword: "Mot de passe incorrect.", proUnavailable: "Le mode Pro est temporairement indisponible.", proActive: "GPT‑5.6 Luna + Terra",
+    bsMeter: "BS METER", bsFormula: "BS ÷ affirmations × 100", bsEstimate: "Estimation IA", bsUnavailable: "Score indisponible", bsLow: "Faible", bsMedium: "Modéré", bsHigh: "Élevé", claimsUnit: "affirmations",
     evidence: "CARTE DE PREUVES", evidenceIntro: "Les idées importantes, reliées à leur source.", openQuestions: "QUESTIONS À CREUSER", jumpEvidence: "lire le passage source",
   },
   en: {
@@ -50,6 +52,7 @@ const UI = {
     summaryA: "The summary,", summaryB: "straight to the point.", privacy: "The transcript is sent to the AI service only when you run an analysis.", footer: "Made for curious people in a hurry.", home: "Nuage — home",
     standard: "Standard", pro: "Pro", proTitle: "Unlock Nuage Pro", proDescription: "GPT‑5.6 Luna selects concepts and summarizes quickly; GPT‑5.6 Terra builds the evidence map linked to exact passages.",
     password: "Password", unlock: "Unlock", unlocking: "Checking…", cancel: "Cancel", invalidPassword: "Incorrect password.", proUnavailable: "Pro mode is temporarily unavailable.", proActive: "GPT‑5.6 Luna + Terra",
+    bsMeter: "BS METER", bsFormula: "BS ÷ claims × 100", bsEstimate: "AI estimate", bsUnavailable: "Score unavailable", bsLow: "Low", bsMedium: "Moderate", bsHigh: "High", claimsUnit: "claims",
     evidence: "EVIDENCE MAP", evidenceIntro: "The important ideas, linked back to their source.", openQuestions: "OPEN QUESTIONS", jumpEvidence: "play source passage",
   },
 } as const;
@@ -390,6 +393,7 @@ export default function Home() {
   const [aiModel, setAiModel] = useState("");
   const [evidenceMap, setEvidenceMap] = useState<EvidenceMap | null>(null);
   const [evidencePlayAt, setEvidencePlayAt] = useState<number | null>(null);
+  const [bsMeter, setBsMeter] = useState<BsMeter | null>(null);
   const t = UI[uiLanguage];
 
   useEffect(() => {
@@ -436,10 +440,11 @@ export default function Home() {
   const selectedWord = words.find((item) => item.word === (pinned ?? hovered));
   const maxCount = words[0]?.score ?? words[0]?.count ?? 1;
   const minCount = words.at(-1)?.score ?? words.at(-1)?.count ?? 1;
+  const bsLevel = bsMeter ? (bsMeter.percentage <= 25 ? t.bsLow : bsMeter.percentage <= 50 ? t.bsMedium : t.bsHigh) : t.bsUnavailable;
 
   async function analyze(event: FormEvent) {
     event.preventDefault();
-    setStatus("loading"); setError(""); setData(null); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setEvidenceMap(null); setEvidencePlayAt(null); setSummarySource("local");
+    setStatus("loading"); setError(""); setData(null); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setEvidenceMap(null); setEvidencePlayAt(null); setBsMeter(null); setSummarySource("local");
     try {
       const response = await fetch("/api/analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
       const payload = await response.json() as AnalysisResponse | { code?: string; message?: string };
@@ -459,6 +464,7 @@ export default function Home() {
   async function finishAnalysis(result: AnalysisResponse) {
     const localCandidates = buildWords(result.segments, 180);
     const transcript = result.segments.map((segment) => segment.text).join(" ");
+    let selectedConcepts = localCandidates.slice(0, 45).map(({ word, count }) => ({ word, relevance: count }));
     try {
       const [conceptResponse, summaryResponse, evidenceResponse] = await Promise.all([
         fetch("/api/ai-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, candidates: localCandidates.map(({ word, count }) => ({ word, count })), language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }) }),
@@ -469,7 +475,8 @@ export default function Home() {
       ]);
       if (conceptResponse.ok) {
         const enhanced = await conceptResponse.json() as { concepts: Array<{ word: string; relevance: number }>; model: string };
-        setAiConcepts(completeConcepts(enhanced.concepts, localCandidates));
+        selectedConcepts = completeConcepts(enhanced.concepts, localCandidates);
+        setAiConcepts(selectedConcepts);
         setAiModel(enhanced.model);
       }
       if (summaryResponse.ok) {
@@ -480,12 +487,17 @@ export default function Home() {
         const map = await evidenceResponse.json() as EvidenceMap;
         if (map.claims.length >= 4) setEvidenceMap(map);
       }
+      const bsResponse = await fetch("/api/bs-meter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, concepts: selectedConcepts.map(({ word }) => word), language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }) });
+      if (bsResponse.ok) {
+        const meter = await bsResponse.json() as BsMeter;
+        if (meter.total === selectedConcepts.length && meter.percentage >= 0 && meter.percentage <= 100) setBsMeter(meter);
+      }
     } catch { /* The local analysis remains available. */ }
     setData(result);
     setStatus("success");
   }
 
-  function reset() { setUrl(""); setData(null); setError(""); setStatus("idle"); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setEvidenceMap(null); setEvidencePlayAt(null); setSummarySource("local"); }
+  function reset() { setUrl(""); setData(null); setError(""); setStatus("idle"); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setEvidenceMap(null); setEvidencePlayAt(null); setBsMeter(null); setSummarySource("local"); }
   function wordKey(event: KeyboardEvent<HTMLButtonElement>, word: string) {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setPinned((current) => current === word ? null : word); }
     if (event.key === "Escape") setPinned(null);
@@ -551,13 +563,27 @@ export default function Home() {
             </aside>
           </div>
 
+          <section className="bs-meter-section" aria-labelledby="bs-meter-title">
+            <div className="bs-meter-copy">
+              <div className="eyebrow"><span>03</span> {t.bsMeter} · {t.bsEstimate}</div>
+              <h2 id="bs-meter-title"><strong>{bsMeter ? bsMeter.percentage : "—"}</strong>{bsMeter && <sup>%</sup>} <em>{bsLevel}</em></h2>
+              <p>{t.bsFormula}</p>
+            </div>
+            <div className="bs-meter-visual">
+              <div className="bs-meter-track" role="meter" aria-label={t.bsMeter} aria-valuemin={0} aria-valuemax={100} aria-valuenow={bsMeter?.percentage}>
+                <span style={{ width: `${bsMeter?.percentage ?? 0}%` }} />
+              </div>
+              <div className="bs-meter-counts"><b>{bsMeter ? `${bsMeter.bsCount} BS` : "—"}</b><span>/</span><b>{bsMeter ? `${bsMeter.total} ${t.claimsUnit}` : t.bsUnavailable}</b></div>
+            </div>
+          </section>
+
           <div className="summary-section">
-            <div className="eyebrow"><span>03</span> {t.brief} · {summarySource === "ai" ? t.aiSummary : t.localSummary}</div>
+            <div className="eyebrow"><span>04</span> {t.brief} · {summarySource === "ai" ? t.aiSummary : t.localSummary}</div>
             <div className="summary-grid"><h2>{t.summaryA}<br /><em>{t.summaryB}</em></h2><div className="summary-copy">{summary.map((sentence, index) => <p key={index}>{sentence}</p>)}</div></div>
           </div>
 
           {evidenceMap && <section className="evidence-section">
-            <div className="evidence-heading"><div><div className="eyebrow"><span>04</span> {t.evidence} · {evidenceMap.model}</div><h2>{evidenceMap.title}</h2></div><p>{t.evidenceIntro}<br /><strong>{evidenceMap.overview}</strong></p></div>
+            <div className="evidence-heading"><div><div className="eyebrow"><span>05</span> {t.evidence} · {evidenceMap.model}</div><h2>{evidenceMap.title}</h2></div><p>{t.evidenceIntro}<br /><strong>{evidenceMap.overview}</strong></p></div>
             <div className="evidence-layout">
               <div className="evidence-claims">{evidenceMap.claims.map((claim, index) => <article key={`${claim.timestamp}-${index}`}>
                 <button onClick={() => setEvidencePlayAt(claim.timestamp)} aria-label={`${formatTime(claim.timestamp)} — ${t.jumpEvidence}`}><span>{formatTime(claim.timestamp)}</span><b>▶</b></button>
