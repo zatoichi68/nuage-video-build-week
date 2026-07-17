@@ -34,9 +34,21 @@ Nuage acceptait une URL YouTube, récupérait sa transcription, construisait un 
 
 ## Checklist Devpost restante
 
-- [ ] ajouter `OPENAI_API_KEY`, `OPENROUTER_API_KEY` et `PRO_ACCESS_PASSWORD` aux secrets d’hébergement ;
-- [ ] tester une vidéo réelle en Pro sur le site déployé ;
+- [x] ajouter `OPENAI_API_KEY`, `OPENROUTER_API_KEY` et `PRO_ACCESS_PASSWORD` aux secrets d’hébergement ;
+- [x] tester une vidéo réelle en Pro sur le site déployé ;
+- [x] publier la version Build Week sur `https://nuage-video.estebanriu.chatgpt.site` ;
+- [x] vérifier qu’aucune clé API n’est suivie par Git ou présente dans l’historique ;
 - [ ] rendre le dépôt de candidature accessible aux juges ;
 - [ ] enregistrer une démo publique YouTube de moins de 3 minutes avec voix ;
 - [ ] envoyer le Session ID Codex ci-dessus via la page `/feedback` ;
+- [ ] confirmer l’admissibilité du lieu de résidence (les résidents du Québec sont exclus) ;
 - [ ] soumettre avant le 21 juillet 2026 à 17 h PDT.
+
+Le texte prêt à copier et le script vidéo se trouvent dans [DEVPOST_SUBMISSION.md](./DEVPOST_SUBMISSION.md).
+
+## Audit de préparation — 2026-07-17
+
+- Build vinext, tests et lint : réussis.
+- Déploiement public : HTTP 200.
+- Secrets : `.env.example` contient uniquement les noms de variables; aucun motif de clé OpenAI n’est présent dans le dépôt ou son historique.
+- Dépendances de production : aucun avis de sévérité élevée; deux avis PostCSS modérés et transitifs. Le correctif proposé par npm impose une régression majeure de Next, donc il n’est pas appliqué avant la soumission.
