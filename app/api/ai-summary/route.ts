@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
         messages: [{ role: "user", content: prompt }],
         ...(isPro
           ? { reasoning_effort: "low", response_format: { type: "json_object" }, max_completion_tokens: 2400 }
-          : { temperature: 0.2, max_tokens: 900, reasoning: { enabled: false } }),
+          : { temperature: 0.2, max_tokens: 900, reasoning: { enabled: true } }),
       }),
     });
     if (!response.ok) {

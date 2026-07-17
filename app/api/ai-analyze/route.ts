@@ -94,7 +94,7 @@ ${transcript}`;
           messages: [{ role: "user", content: prompt }],
           ...(isPro
             ? { reasoning_effort: "low", response_format: { type: "json_object" }, max_completion_tokens: 3200 }
-            : { temperature: 0.15, max_tokens: 1200, reasoning: { enabled: false } }),
+            : { temperature: 0.15, max_tokens: 1200, reasoning: { enabled: true } }),
         }),
       });
       if (!response.ok) {
