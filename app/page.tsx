@@ -13,6 +13,13 @@ type AnalysisResponse = {
   segments: Segment[];
 };
 type WordDatum = { word: string; count: number; timestamps: number[]; relevance?: number; score?: number };
+type EvidenceMap = {
+  title: string;
+  overview: string;
+  claims: Array<{ claim: string; timestamp: number; evidence: string }>;
+  questions: string[];
+  model: string;
+};
 type UiLanguage = "fr" | "en";
 type AnalysisTier = "standard" | "pro";
 
@@ -26,9 +33,10 @@ const UI = {
     closeCard: "Fermer la fiche", selectedWord: "MOT SÉLECTIONNÉ", occurrence: "occurrence", occurrences: "occurrences", appearsAt: "APPARAÎT À",
     quote: "CITATION", quoteHint: "Survolez un horodatage pour lire l’extrait correspondant.", timestampAction: "afficher la citation et lire la vidéo",
     hoverHint: "Survolez un mot pour voir ses occurrences et naviguer dans la vidéo.", brief: "EN BREF", aiSummary: "RÉSUMÉ IA", localSummary: "RÉSUMÉ LOCAL",
-    summaryA: "Le résumé,", summaryB: "sans détour.", privacy: "Les transcriptions restent dans votre navigateur après analyse.", footer: "Fait pour les curieux pressés.", home: "Nuage — accueil",
-    standard: "Standard", pro: "Pro", proTitle: "Déverrouiller Nuage Pro", proDescription: "Gemini 2.5 Flash sélectionne les concepts et rédige le résumé avec une compréhension plus fine des longues vidéos.",
-    password: "Mot de passe", unlock: "Déverrouiller", unlocking: "Vérification…", cancel: "Annuler", invalidPassword: "Mot de passe incorrect.", proUnavailable: "Le mode Pro est temporairement indisponible.", proActive: "Gemini 2.5 Flash",
+    summaryA: "Le résumé,", summaryB: "sans détour.", privacy: "La transcription n’est envoyée au service IA qu’au moment de l’analyse.", footer: "Fait pour les curieux pressés.", home: "Nuage — accueil",
+    standard: "Standard", pro: "Pro", proTitle: "Déverrouiller Nuage Pro", proDescription: "GPT‑5.6 sélectionne les concepts, synthétise la vidéo et construit une carte de preuves reliée aux passages exacts.",
+    password: "Mot de passe", unlock: "Déverrouiller", unlocking: "Vérification…", cancel: "Annuler", invalidPassword: "Mot de passe incorrect.", proUnavailable: "Le mode Pro est temporairement indisponible.", proActive: "GPT‑5.6",
+    evidence: "CARTE DE PREUVES", evidenceIntro: "Les idées importantes, reliées à leur source.", openQuestions: "QUESTIONS À CREUSER", jumpEvidence: "lire le passage source",
   },
   en: {
     tagline: "See the essentials. Jump to the right moment.", analysis: "VIDEO ANALYSIS", headlineA: "One long video.", headlineB: "A few words are enough.",
@@ -39,9 +47,10 @@ const UI = {
     closeCard: "Close details", selectedWord: "SELECTED WORD", occurrence: "occurrence", occurrences: "occurrences", appearsAt: "APPEARS AT",
     quote: "QUOTE", quoteHint: "Hover over a timestamp to read the corresponding excerpt.", timestampAction: "show quote and play video",
     hoverHint: "Hover over a word to view occurrences and navigate through the video.", brief: "IN BRIEF", aiSummary: "AI SUMMARY", localSummary: "LOCAL SUMMARY",
-    summaryA: "The summary,", summaryB: "straight to the point.", privacy: "Transcripts remain in your browser after analysis.", footer: "Made for curious people in a hurry.", home: "Nuage — home",
-    standard: "Standard", pro: "Pro", proTitle: "Unlock Nuage Pro", proDescription: "Gemini 2.5 Flash selects concepts and writes the summary with a deeper understanding of long videos.",
-    password: "Password", unlock: "Unlock", unlocking: "Checking…", cancel: "Cancel", invalidPassword: "Incorrect password.", proUnavailable: "Pro mode is temporarily unavailable.", proActive: "Gemini 2.5 Flash",
+    summaryA: "The summary,", summaryB: "straight to the point.", privacy: "The transcript is sent to the AI service only when you run an analysis.", footer: "Made for curious people in a hurry.", home: "Nuage — home",
+    standard: "Standard", pro: "Pro", proTitle: "Unlock Nuage Pro", proDescription: "GPT‑5.6 selects concepts, summarizes the video, and builds an evidence map linked to exact passages.",
+    password: "Password", unlock: "Unlock", unlocking: "Checking…", cancel: "Cancel", invalidPassword: "Incorrect password.", proUnavailable: "Pro mode is temporarily unavailable.", proActive: "GPT‑5.6",
+    evidence: "EVIDENCE MAP", evidenceIntro: "The important ideas, linked back to their source.", openQuestions: "OPEN QUESTIONS", jumpEvidence: "play source passage",
   },
 } as const;
 
@@ -314,6 +323,7 @@ type YouTubePlayer = {
 function MiniPlayer({ videoId, start }: { videoId: string; start: number }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YouTubePlayer | null>(null);
+  const initialStartRef = useRef(start);
 
   useEffect(() => {
     let cancelled = false;
@@ -322,12 +332,12 @@ function MiniPlayer({ videoId, start }: { videoId: string; start: number }) {
       if (cancelled || !hostRef.current || !window.YT?.Player || createdPlayer) return;
       createdPlayer = new window.YT.Player(hostRef.current, {
         videoId,
-        playerVars: { start: Math.floor(start), autoplay: 1, rel: 0 },
+        playerVars: { start: Math.floor(initialStartRef.current), autoplay: 1, rel: 0 },
         events: {
           onReady: (event: { target: YouTubePlayer }) => {
             if (cancelled) return;
             playerRef.current = event.target;
-            event.target.loadVideoById?.({ videoId, startSeconds: start });
+            event.target.loadVideoById?.({ videoId, startSeconds: initialStartRef.current });
           },
         },
       });
@@ -378,12 +388,16 @@ export default function Home() {
   const [aiSummary, setAiSummary] = useState<string[] | null>(null);
   const [summarySource, setSummarySource] = useState<"ai" | "local">("local");
   const [aiModel, setAiModel] = useState("");
+  const [evidenceMap, setEvidenceMap] = useState<EvidenceMap | null>(null);
+  const [evidencePlayAt, setEvidencePlayAt] = useState<number | null>(null);
   const t = UI[uiLanguage];
 
   useEffect(() => {
     const saved = sessionStorage.getItem("nuage-language");
     const detected: UiLanguage = saved === "fr" || saved === "en" ? saved : navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en";
-    setUiLanguage(detected); document.documentElement.lang = detected;
+    document.documentElement.lang = detected;
+    const frame = requestAnimationFrame(() => setUiLanguage(detected));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   function chooseLanguage(language: UiLanguage) {
@@ -425,7 +439,7 @@ export default function Home() {
 
   async function analyze(event: FormEvent) {
     event.preventDefault();
-    setStatus("loading"); setError(""); setData(null); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setSummarySource("local");
+    setStatus("loading"); setError(""); setData(null); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setEvidenceMap(null); setEvidencePlayAt(null); setSummarySource("local");
     try {
       const response = await fetch("/api/analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) });
       const payload = await response.json() as AnalysisResponse | { code?: string; message?: string };
@@ -446,9 +460,12 @@ export default function Home() {
     const localCandidates = buildWords(result.segments, 180);
     const transcript = result.segments.map((segment) => segment.text).join(" ");
     try {
-      const [conceptResponse, summaryResponse] = await Promise.all([
+      const [conceptResponse, summaryResponse, evidenceResponse] = await Promise.all([
         fetch("/api/ai-analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, candidates: localCandidates.map(({ word, count }) => ({ word, count })), language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }) }),
         fetch("/api/ai-summary", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transcript, language: result.language, tier: analysisTier, password: analysisTier === "pro" ? proPassword : undefined }) }),
+        analysisTier === "pro"
+          ? fetch("/api/evidence-map", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ segments: result.segments, language: result.language, password: proPassword }) })
+          : Promise.resolve(null),
       ]);
       if (conceptResponse.ok) {
         const enhanced = await conceptResponse.json() as { concepts: Array<{ word: string; relevance: number }>; model: string };
@@ -459,12 +476,16 @@ export default function Home() {
         const enhancedSummary = await summaryResponse.json() as { summary: string[] };
         if (enhancedSummary.summary.length >= 3) { setAiSummary(enhancedSummary.summary); setSummarySource("ai"); }
       }
+      if (evidenceResponse?.ok) {
+        const map = await evidenceResponse.json() as EvidenceMap;
+        if (map.claims.length >= 4) setEvidenceMap(map);
+      }
     } catch { /* The local analysis remains available. */ }
     setData(result);
     setStatus("success");
   }
 
-  function reset() { setUrl(""); setData(null); setError(""); setStatus("idle"); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setSummarySource("local"); }
+  function reset() { setUrl(""); setData(null); setError(""); setStatus("idle"); setPinned(null); setHovered(null); setPlayAt(null); setQuotedAt(null); setAiConcepts(null); setAiSummary(null); setAiModel(""); setEvidenceMap(null); setEvidencePlayAt(null); setSummarySource("local"); }
   function wordKey(event: KeyboardEvent<HTMLButtonElement>, word: string) {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setPinned((current) => current === word ? null : word); }
     if (event.key === "Escape") setPinned(null);
@@ -534,6 +555,20 @@ export default function Home() {
             <div className="eyebrow"><span>03</span> {t.brief} · {summarySource === "ai" ? t.aiSummary : t.localSummary}</div>
             <div className="summary-grid"><h2>{t.summaryA}<br /><em>{t.summaryB}</em></h2><div className="summary-copy">{summary.map((sentence, index) => <p key={index}>{sentence}</p>)}</div></div>
           </div>
+
+          {evidenceMap && <section className="evidence-section">
+            <div className="evidence-heading"><div><div className="eyebrow"><span>04</span> {t.evidence} · {evidenceMap.model}</div><h2>{evidenceMap.title}</h2></div><p>{t.evidenceIntro}<br /><strong>{evidenceMap.overview}</strong></p></div>
+            <div className="evidence-layout">
+              <div className="evidence-claims">{evidenceMap.claims.map((claim, index) => <article key={`${claim.timestamp}-${index}`}>
+                <button onClick={() => setEvidencePlayAt(claim.timestamp)} aria-label={`${formatTime(claim.timestamp)} — ${t.jumpEvidence}`}><span>{formatTime(claim.timestamp)}</span><b>▶</b></button>
+                <div><small>0{index + 1}</small><h3>{claim.claim}</h3><p>{claim.evidence}</p></div>
+              </article>)}</div>
+              <aside className="evidence-sidebar">
+                {evidencePlayAt !== null ? <MiniPlayer videoId={data.videoId} start={evidencePlayAt} /> : <div className="evidence-player-empty"><span>▶</span><p>{t.evidenceIntro}</p></div>}
+                {evidenceMap.questions.length > 0 && <div className="evidence-questions"><span>{t.openQuestions}</span><ul>{evidenceMap.questions.map((question) => <li key={question}>{question}</li>)}</ul></div>}
+              </aside>
+            </div>
+          </section>}
         </section>
       )}
 

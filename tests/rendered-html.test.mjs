@@ -20,11 +20,12 @@ test("server-renders the Nuage application", async () => {
 });
 
 test("ships the analysis route and accessible interaction labels", async () => {
-  const [page, route, aiRoute, summaryRoute, proRoute, proAccess] = await Promise.all([
+  const [page, route, aiRoute, summaryRoute, evidenceRoute, proRoute, proAccess] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/api/analyze/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/ai-analyze/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/ai-summary/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/evidence-map/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/pro-access/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/lib/pro-access.ts", import.meta.url), "utf8"),
   ]);
@@ -59,7 +60,9 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(route, /videoIdFromUrl/);
   assert.match(aiRoute, /OPENROUTER_API_KEY/);
   assert.match(aiRoute, /google\/gemma-4-26b-a4b-it:free/);
-  assert.match(aiRoute, /google\/gemini-2\.5-flash/);
+  assert.match(aiRoute, /gpt-5\.6/);
+  assert.match(aiRoute, /OPENAI_API_KEY/);
+  assert.match(aiRoute, /api\.openai\.com\/v1\/chat\/completions/);
   assert.match(aiRoute, /hasValidProPassword/);
   assert.match(aiRoute, /sampleTranscript/);
   assert.doesNotMatch(aiRoute, /openrouter\/free/);
@@ -81,7 +84,8 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(aiRoute, /AI_UNAVAILABLE/);
   assert.match(summaryRoute, /OPENROUTER_API_KEY/);
   assert.match(summaryRoute, /gemma-4-26b-a4b-it:free/);
-  assert.match(summaryRoute, /gemini-2\.5-flash/);
+  assert.match(summaryRoute, /gpt-5\.6/);
+  assert.match(summaryRoute, /OPENAI_API_KEY/);
   assert.match(summaryRoute, /hasValidProPassword/);
   assert.match(summaryRoute, /record\.sentence/);
   assert.match(page, /RÉSUMÉ IA/);
@@ -89,6 +93,14 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.match(page, /language-switch/);
   assert.match(page, /Promise\.all/);
   assert.match(page, /Nuage Pro/);
+  assert.match(page, /CARTE DE PREUVES/);
+  assert.match(page, /\/api\/evidence-map/);
+  assert.match(page, /evidenceMap\.claims/);
+  assert.match(evidenceRoute, /gpt-5\.6/);
+  assert.match(evidenceRoute, /OPENAI_API_KEY/);
+  assert.match(evidenceRoute, /allowedTimestamps/);
+  assert.match(evidenceRoute, /Math\.abs\(nearest - timestamp\) > 3/);
+  assert.match(evidenceRoute, /N'invente jamais un timestamp/);
   assert.match(page, /\/api\/pro-access/);
   assert.doesNotMatch(page, /zatoichi/);
   assert.match(proRoute, /INVALID_PASSWORD/);

@@ -1,0 +1,41 @@
+# OpenAI Build Week — dossier de preuve
+
+## Candidature
+
+- **Projet** : Nuage Video
+- **Track recommandé** : Apps for Your Life
+- **Baseline pré-concours** : `15fcbf7` — 2026-07-13
+- **Branche concours** : `openai-build-week`
+- **Début du travail concours** : 2026-07-17
+- **Modèle intégré** : `gpt-5.6` (alias officiel de GPT‑5.6 Sol)
+- **Outil de développement** : Codex
+
+## Ce qui existait avant
+
+Nuage acceptait une URL YouTube, récupérait sa transcription, construisait un nuage de concepts, permettait de naviguer aux timestamps et générait un résumé. Le mode Pro utilisait Gemini 2.5 Flash via OpenRouter.
+
+## Ce qui est nouveau
+
+1. Le mode Pro appelle directement l’API OpenAI avec GPT‑5.6 pour la sélection des concepts et le résumé.
+2. Une nouvelle route `/api/evidence-map` transforme les segments horodatés en affirmations vérifiables.
+3. Les timestamps générés sont rapprochés de segments sources réels et rejetés s’ils sont à plus de trois secondes d’un timestamp fourni.
+4. Une nouvelle surface “Carte de preuves” affiche les affirmations, leur justification, les questions ouvertes et un lecteur qui saute au passage exact.
+5. L’interface Pro, les tests et la documentation distinguent explicitement le travail réalisé pendant la Build Week.
+
+## Parcours de démonstration (moins de 3 minutes)
+
+1. Ouvrir Nuage et sélectionner **Pro**.
+2. Coller une longue vidéo YouTube disposant de sous-titres publics.
+3. Montrer le nuage de concepts et le résumé GPT‑5.6.
+4. Descendre à la **Carte de preuves**.
+5. Cliquer sur deux timestamps pour montrer que le lecteur ouvre les passages sources.
+6. Montrer brièvement ce document et l’historique Git à partir de `15fcbf7`.
+
+## Checklist Devpost restante
+
+- [ ] ajouter `OPENAI_API_KEY`, `OPENROUTER_API_KEY` et `PRO_ACCESS_PASSWORD` aux secrets d’hébergement ;
+- [ ] tester une vidéo réelle en Pro sur le site déployé ;
+- [ ] rendre le dépôt de candidature accessible aux juges ;
+- [ ] enregistrer une démo publique YouTube de moins de 3 minutes avec voix ;
+- [ ] ajouter le Session ID Codex à la page `/feedback` ;
+- [ ] soumettre avant le 21 juillet 2026 à 17 h PDT.

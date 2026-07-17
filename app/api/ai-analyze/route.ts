@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { hasValidProPassword } from "../../lib/pro-access";
 
 const STANDARD_MODEL = "google/gemma-4-26b-a4b-it:free";
-const PRO_MODEL = "google/gemini-2.5-flash";
+const PRO_MODEL = "gpt-5.6";
 
 type Candidate = { word: string; count: number };
 
@@ -22,9 +22,6 @@ function sampleTranscript(value: string, maxLength = 120_000) {
 }
 
 export async function POST(request: NextRequest) {
-  const apiKey = process.env.OPENROUTER_API_KEY;
-  if (!apiKey) return NextResponse.json({ code: "AI_NOT_CONFIGURED", message: "L’analyse IA n’est pas configurée." }, { status: 503 });
-
   let body: { transcript?: unknown; candidates?: unknown; language?: unknown; tier?: unknown; password?: unknown };
   try { body = await request.json(); }
   catch { return NextResponse.json({ code: "INVALID_REQUEST", message: "Requête IA invalide." }, { status: 400 }); }
@@ -34,6 +31,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ code: "PRO_UNAUTHORIZED", message: "Accès Pro non autorisé." }, { status: 401 });
   }
   const model = isPro ? PRO_MODEL : STANDARD_MODEL;
+  const apiKey = isPro ? process.env.OPENAI_API_KEY : process.env.OPENROUTER_API_KEY;
+  if (!apiKey) return NextResponse.json({ code: "AI_NOT_CONFIGURED", message: "L’analyse IA n’est pas configurée." }, { status: 503 });
 
   const transcript = typeof body.transcript === "string" ? sampleTranscript(body.transcript) : "";
   const candidates = Array.isArray(body.candidates)
@@ -79,9 +78,12 @@ ${transcript}`;
   const attempts: Array<{ model: string; status?: number; reason: string }> = [];
   for (const selectedModel of [model]) {
     try {
-      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      const response = await fetch(isPro ? "https://api.openai.com/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
-        headers: {
+        headers: isPro ? {
+          authorization: `Bearer ${apiKey}`,
+          "content-type": "application/json",
+        } : {
           authorization: `Bearer ${apiKey}`,
           "content-type": "application/json",
           "http-referer": "https://nuage-video.estebanriu.chatgpt.site",
@@ -92,7 +94,7 @@ ${transcript}`;
           messages: [{ role: "user", content: prompt }],
           temperature: 0.15,
           max_tokens: isPro ? 1600 : 1200,
-          reasoning: { enabled: false },
+          ...(isPro ? { reasoning_effort: "medium", response_format: { type: "json_object" } } : { reasoning: { enabled: false } }),
         }),
       });
       if (!response.ok) {
