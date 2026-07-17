@@ -11,22 +11,18 @@ import {
 export class VideoUnavailableError extends Error {}
 export class TranscriptUnavailableError extends Error {}
 
-// YouTube exposes this browser key publicly in every watch page. Supplying the
-// small bootstrap response avoids a preliminary page request that is commonly
-// rejected from serverless data-centre networks; the library still uses the
-// public Innertube player API and signed caption URLs for the actual data.
-const INNERTUBE_BOOTSTRAP =
-  '{"INNERTUBE_API_KEY":"REMOVED_GOOGLE_API_KEY"}';
-
 function createTranscriptConfig(): TranscriptConfig {
+  const innertubeApiKey = process.env.YOUTUBE_INNERTUBE_API_KEY?.trim();
   let playerSnapshot: Promise<{ body: string; status: number }> | null = null;
   return {
     retries: 2,
     retryDelay: 350,
-    videoFetch: async () => new Response(INNERTUBE_BOOTSTRAP, {
-      status: 200,
-      headers: { "content-type": "text/html" },
-    }),
+    ...(innertubeApiKey ? {
+      videoFetch: async () => new Response(
+        JSON.stringify({ INNERTUBE_API_KEY: innertubeApiKey }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    } : {}),
     playerFetch: async ({ url, method, body, headers, signal }) => {
       playerSnapshot ??= (async () => {
         const androidResponse = await fetch(url, { method, body, headers, signal });

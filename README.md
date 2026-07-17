@@ -30,6 +30,7 @@ Variables serveur :
 - `OPENAI_API_KEY` : analyses GPT‑5.6 Luna et Terra du mode Pro ;
 - `OPENROUTER_API_KEY` : analyse Standard existante ;
 - `PRO_ACCESS_PASSWORD` : mot de passe du mode Pro.
+- `YOUTUBE_INNERTUBE_API_KEY` : clé serveur utilisée pour récupérer les transcriptions sans l’exposer dans le dépôt.
 
 ## Validation
 

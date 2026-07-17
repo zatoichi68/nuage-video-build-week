@@ -20,7 +20,7 @@ test("server-renders the Nuage application", async () => {
 });
 
 test("ships the analysis route and accessible interaction labels", async () => {
-  const [page, route, aiRoute, summaryRoute, evidenceRoute, proRoute, proAccess] = await Promise.all([
+  const [page, route, aiRoute, summaryRoute, evidenceRoute, proRoute, proAccess, transcriptLib] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/api/analyze/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/ai-analyze/route.ts", import.meta.url), "utf8"),
@@ -28,6 +28,7 @@ test("ships the analysis route and accessible interaction labels", async () => {
     readFile(new URL("../app/api/evidence-map/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/pro-access/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/lib/pro-access.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/lib/youtube-transcript.ts", import.meta.url), "utf8"),
   ]);
   assert.match(page, /Intl\.Segmenter/);
   assert.match(page, /CONVERSATION_STOP/);
@@ -112,4 +113,6 @@ test("ships the analysis route and accessible interaction labels", async () => {
   assert.doesNotMatch(page, /zatoichi/);
   assert.match(proRoute, /INVALID_PASSWORD/);
   assert.match(proAccess, /PRO_ACCESS_PASSWORD/);
+  assert.match(transcriptLib, /YOUTUBE_INNERTUBE_API_KEY/);
+  assert.doesNotMatch(transcriptLib, /AIza[0-9A-Za-z_-]{20,}/);
 });
